@@ -4,6 +4,8 @@ import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { formatTime } from "@/utils/formatTime";
 import { toAdjustedTime, totalSkippedDuration } from "@/utils/regions";
 import {
+  CornersInIcon,
+  CornersOutIcon,
   DownloadSimpleIcon,
   PauseIcon,
   PlayIcon,
@@ -26,7 +28,15 @@ function getVolumeIcon(volume: number) {
 
 // ── Component ───────────────────────────────────────────────────────────────
 
-function PlaybackControls() {
+interface PlaybackControlsProps {
+  canvasContainerRef: React.RefObject<HTMLDivElement | null>;
+  isFullscreen: boolean;
+}
+
+function PlaybackControls({
+  canvasContainerRef,
+  isFullscreen,
+}: Readonly<PlaybackControlsProps>) {
   const config = usePlayerConfig();
   const { currentTime, duration } = usePlaybackTime();
   const { togglePlay, seek, setSpeed, setVolume, exportVideo, cancelExport } =
@@ -39,6 +49,15 @@ function PlaybackControls() {
     exportProgress,
     skippedRegions,
   } = config;
+
+  const toggleFullscreen = useCallback(() => {
+    if (!canvasContainerRef.current) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      canvasContainerRef.current.requestFullscreen();
+    }
+  }, [canvasContainerRef]);
 
   const sortedSkipped = useMemo(
     () => [...skippedRegions].sort((a, b) => a.start - b.start),
@@ -230,6 +249,19 @@ function PlaybackControls() {
           />
           <div className="w-px h-5 bg-slate-200 hidden sm:block" />
         </div>
+
+        {/* Fullscreen */}
+        <button
+          onClick={toggleFullscreen}
+          className="flex items-center justify-center w-9 h-9 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-600 transition-all shadow-sm cursor-pointer"
+          title={isFullscreen ? "Exit fullscreen (F)" : "Fullscreen (F)"}
+        >
+          {isFullscreen ? (
+            <CornersInIcon size={16} weight="bold" />
+          ) : (
+            <CornersOutIcon size={16} weight="bold" />
+          )}
+        </button>
 
         {/* Export */}
         {exporting ? (

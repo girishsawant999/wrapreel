@@ -4,7 +4,8 @@ import {
   usePlayerDispatch,
 } from "@/hooks/usePlayer";
 import { usePlayerActions } from "@/hooks/usePlayerActions";
-import { memo, useCallback, useEffect, useRef } from "react";
+import clsx from "clsx";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import Brand from "./Brand";
 import CanvasCompositor from "./CanvasCompositor";
 import EditableTitle from "./EditableTitle";
@@ -23,9 +24,28 @@ function PlayerLayout() {
   const time = usePlaybackTime();
   const { togglePlay, seek } = usePlayerActions();
 
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
   const handleReset = useCallback(() => {
     dispatch({ type: "RESET" });
   }, [dispatch]);
+
+  const toggleFullscreen = useCallback(() => {
+    if (!canvasContainerRef.current) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      canvasContainerRef.current.requestFullscreen();
+    }
+  }, []);
+
+  // Sync isFullscreen state with browser fullscreen events
+  useEffect(() => {
+    const handleFSChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", handleFSChange);
+    return () => document.removeEventListener("fullscreenchange", handleFSChange);
+  }, []);
 
   // Use refs for values that change frequently so the keydown handler
   // doesn't need to be re-registered every frame.
@@ -112,6 +132,10 @@ function PlayerLayout() {
           e.preventDefault();
           startSmoothSeek(1);
           break;
+        case "KeyF":
+          e.preventDefault();
+          toggleFullscreen();
+          break;
       }
     };
 
@@ -128,7 +152,7 @@ function PlayerLayout() {
       globalThis.removeEventListener("keyup", handleKeyUp);
       cancelAnimationFrame(rafIdRef.current);
     };
-  }, [togglePlay, startSmoothSeek, stopSmoothSeek]);
+  }, [togglePlay, startSmoothSeek, stopSmoothSeek, toggleFullscreen]);
 
   // ── Auto-skip logic ─────────────────────────────────────────────────────
 
@@ -158,7 +182,7 @@ function PlayerLayout() {
         </div>
         <div className="flex items-center gap-4">
           <span className="text-[11px] font-medium tracking-wide text-slate-400 uppercase hidden sm:inline">
-            Space to play/pause · Hold ←→ to scrub · Click word to jump
+            Space to play/pause · Hold ←→ to scrub · F for fullscreen
           </span>
           <button
             onClick={handleReset}
@@ -175,7 +199,15 @@ function PlayerLayout() {
       </aside>
 
       {/* Canvas */}
-      <div className="flex items-center justify-center min-h-0 overflow-hidden bg-white rounded-2xl border border-blue-100 shadow-[0_4px_24px_rgba(59,130,246,0.03)] p-6 relative group">
+      <div
+        ref={canvasContainerRef}
+        className={clsx(
+          "flex items-center justify-center min-h-0 overflow-hidden relative group",
+          isFullscreen
+            ? "bg-black p-0"
+            : "bg-white rounded-2xl border border-blue-100 shadow-[0_4px_24px_rgba(59,130,246,0.03)] p-6",
+        )}
+      >
         <div className="w-full h-full flex items-center justify-center">
           <CanvasCompositor />
         </div>
@@ -183,7 +215,10 @@ function PlayerLayout() {
 
       {/* Controls */}
       <div>
-        <PlaybackControls />
+        <PlaybackControls
+          canvasContainerRef={canvasContainerRef}
+          isFullscreen={isFullscreen}
+        />
       </div>
     </div>
   );
