@@ -47,6 +47,8 @@ export interface PlayerState {
   backgroundFile: File | null;
   videoUrl: string | null;
   backgroundUrl: string | null;
+  exporting: boolean;
+  exportProgress: number;
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────────
@@ -72,4 +74,6 @@ export type PlayerAction =
   | { type: "SET_VIDEO_POSITION"; position: Partial<VideoPosition> }
   | { type: "SET_VIDEO_PADDING"; padding: number }
   | { type: "SET_VIDEO_ROUNDING"; rounding: number }
+  | { type: "SET_EXPORTING"; exporting: boolean }
+  | { type: "SET_EXPORT_PROGRESS"; progress: number }
   | { type: "RESET" };

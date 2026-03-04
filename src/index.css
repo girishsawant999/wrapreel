@@ -1,21 +1,10 @@
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap");
 @import "tailwindcss";
 
 @theme {
-  --color-primary-50: #f0f2fc;
-  --color-primary-100: #dfe3f8;
-  --color-primary-200: #c4cbf2;
-  --color-primary-300: #a0abe9;
-  --color-primary-400: #8391e0;
-  --color-primary-500: #687ede;
-  --color-primary-600: #5567c8;
-  --color-primary-650: #4c5fb8;
-  --color-primary-700: #4354a8;
-  --color-primary-750: #3a4998;
-  --color-primary-800: #354088;
-  --color-primary-900: #2d366e;
-  --color-primary-950: #1e2349;
-
-  --font-sans: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans:
+    "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
 }
 
 *,
@@ -29,8 +18,8 @@
   line-height: 1.5;
   font-weight: 400;
   color-scheme: light;
-  color: #1a1a2e;
-  background-color: #f8f9fa;
+  color: #18181b; /* zinc-900 */
+  background-color: #fafafb;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -49,17 +38,17 @@ body {
 
 /* Custom scrollbar for transcript sidebar */
 .transcript-scroll::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 .transcript-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 .transcript-scroll::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
-  border-radius: 3px;
+  background-color: #e4e4e7; /* zinc-200 */
+  border-radius: 9999px;
 }
 .transcript-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
+  background-color: #d4d4d8; /* zinc-300 */
 }
 
 @utility progress-pill {
@@ -67,28 +56,39 @@ body {
   height: 0.375rem;
   border-radius: 9999px;
   appearance: none;
-  background-color: #e2e8f0;
-  accent-color: var(--color-primary-500);
+  background-color: #f4f4f5; /* zinc-100 */
+  border: 1px solid rgba(0, 0, 0, 0.04);
+  accent-color: #27272a; /* zinc-800 */
   cursor: pointer;
+  transition: background-color 0.2s ease-in-out;
+
+  &:hover {
+    background-color: #e4e4e7; /* zinc-200 */
+  }
 
   &::-webkit-slider-thumb {
     appearance: none;
-    width: 0.875rem;
-    height: 0.875rem;
+    width: 1.25rem;
+    height: 1.25rem;
     border-radius: 9999px;
-    background-color: var(--color-primary-500);
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    background-color: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    box-shadow:
+      0 2px 4px -1px rgba(0, 0, 0, 0.06),
+      0 1px 2px -1px rgba(0, 0, 0, 0.04);
     cursor: pointer;
+    transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
   }
-  
-  &::-moz-range-thumb {
-    appearance: none;
-    width: 0.875rem;
-    height: 0.875rem;
-    border: none;
-    border-radius: 9999px;
-    background-color: var(--color-primary-500);
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-    cursor: pointer;
+
+  &:hover::-webkit-slider-thumb {
+    transform: scale(1.1);
+    box-shadow:
+      0 3px 6px -1px rgba(0, 0, 0, 0.08),
+      0 2px 4px -1px rgba(0, 0, 0, 0.04);
+  }
+
+  &:active::-webkit-slider-thumb {
+    transform: scale(0.95);
+    background-color: #f8fafc;
   }
 }

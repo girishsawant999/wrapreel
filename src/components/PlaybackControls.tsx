@@ -22,8 +22,10 @@ function getVolumeIcon(volume: number): string {
 
 export default function PlaybackControls() {
   const { state } = usePlayer();
-  const { togglePlay, seek, setSpeed, setVolume } = usePlayerActions();
+  const { togglePlay, seek, setSpeed, setVolume, exportVideo, cancelExport } =
+    usePlayerActions();
   const { isPlaying, currentTime, duration, speed, volume } = state.playback;
+  const { exporting, exportProgress } = state;
 
   const handleSeek = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -58,7 +60,7 @@ export default function PlaybackControls() {
         <button
           onClick={togglePlay}
           className="flex items-center justify-center w-9 h-9 rounded-full text-white
-            bg-gradient-to-b from-primary-650 to-primary-750 hover:from-primary-800 hover:to-primary-800
+            bg-linear-to-b from-primary-650 to-primary-750 hover:from-primary-800 hover:to-primary-800
             transition-all shadow-sm cursor-pointer"
           title={isPlaying ? "Pause" : "Play"}
         >
@@ -117,6 +119,35 @@ export default function PlaybackControls() {
               [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:cursor-pointer"
           />
         </div>
+        {/* Export Video */}
+        {exporting ? (
+          <div className="flex items-center gap-2 ml-2 bg-slate-100 px-2 py-1 rounded-lg">
+            <div className="w-16 h-1.5 bg-slate-300 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-green-500 transition-all duration-300"
+                style={{ width: `${Math.round(exportProgress)}%` }} 
+              />
+            </div>
+            <span className="text-xs font-semibold text-green-700 w-9 text-right inline-block">
+              {Math.round(exportProgress)}%
+            </span>
+            <button
+              onClick={() => cancelExport()}
+              className="ml-1 flex items-center justify-center w-5 h-5 bg-slate-200 hover:bg-red-100 hover:text-red-600 text-slate-500 rounded-full transition-colors cursor-pointer"
+            >
+              <svg width="10" height="10" viewBox="0 0 14 14" fill="currentColor">
+                <path d="M14 1.41L12.59 0 7 5.59 1.41 0 0 1.41 5.59 7 0 12.59 1.41 14 7 8.41 12.59 14 14 12.59 8.41 7 14 1.41z"/>
+              </svg>
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => exportVideo()}
+            className="ml-2 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+          >
+            Export
+          </button>
+        )}
       </div>
     </div>
   );

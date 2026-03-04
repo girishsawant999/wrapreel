@@ -34,6 +34,8 @@ const initialState: PlayerState = {
   backgroundFile: null,
   videoUrl: null,
   backgroundUrl: null,
+  exporting: false,
+  exportProgress: 0,
 };
 
 // ── Reducer ─────────────────────────────────────────────────────────────────
@@ -116,6 +118,12 @@ function playerReducer(state: PlayerState, action: PlayerAction): PlayerState {
 
     case "SET_VIDEO_ROUNDING":
       return { ...state, videoRounding: action.rounding };
+
+    case "SET_EXPORTING":
+      return { ...state, exporting: action.exporting };
+
+    case "SET_EXPORT_PROGRESS":
+      return { ...state, exportProgress: action.progress };
 
     case "RESET":
       return initialState;

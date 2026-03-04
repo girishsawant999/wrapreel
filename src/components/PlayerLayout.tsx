@@ -44,25 +44,25 @@ export default function PlayerLayout() {
 
   return (
     <div
-      className="h-screen bg-slate-100 grid p-6"
+      className="h-screen bg-[#fafafb] grid p-4 sm:p-6 lg:p-8 text-zinc-800"
       style={{
-        gridTemplateColumns: "minmax(260px, 1fr) 3fr",
+        gridTemplateColumns: "minmax(280px, 1fr) 3fr",
         gridTemplateRows: "auto 1fr auto",
-        gap: "16px",
+        gap: "24px",
       }}
     >
       {/* Header — spans full width */}
-      <header className="col-span-2 flex items-center justify-between px-5 py-3 bg-white rounded-2xl border border-slate-200 shadow-sm">
-        <h1 className="text-base font-bold text-slate-800">
+      <header className="col-span-2 flex items-center justify-between px-6 py-4 bg-white/60 backdrop-blur-md rounded-2xl border border-black/[0.04] shadow-[0_2px_12px_rgba(0,0,0,0.01)]">
+        <h1 className="text-[15px] font-semibold tracking-tight text-zinc-900">
           Canvas Video Player
         </h1>
-        <div className="flex items-center gap-3">
-          <span className="text-[10px] text-slate-300 hidden sm:inline">
-            Space: play/pause · ←→: seek ±5s · Click word to jump
+        <div className="flex items-center gap-4">
+          <span className="text-[11px] font-medium tracking-wide text-zinc-400 uppercase hidden sm:inline">
+            Space to play/pause · ←→ to seek · Click word to jump
           </span>
           <button
             onClick={() => dispatch({ type: "RESET" })}
-            className="text-xs text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
+            className="text-xs font-medium text-zinc-400 hover:text-red-500 transition-colors cursor-pointer flex items-center gap-1.5 bg-zinc-100 hover:bg-red-50 px-2.5 py-1.5 rounded-md"
           >
             ✕ Reset
           </button>
@@ -70,12 +70,12 @@ export default function PlayerLayout() {
       </header>
 
       {/* Sidebar — left column, spans canvas + controls rows */}
-      <aside className="row-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm min-h-0 overflow-hidden">
+      <aside className="row-span-2 bg-white rounded-2xl border border-black/[0.04] shadow-[0_4px_24px_rgba(0,0,0,0.02)] min-h-0 overflow-hidden flex flex-col">
         <TranscriptSidebar />
       </aside>
 
       {/* Canvas — right column, main row */}
-      <div className="flex items-center justify-center min-h-0 overflow-hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 relative">
+      <div className="flex items-center justify-center min-h-0 overflow-hidden bg-zinc-100/50 rounded-2xl border border-black/[0.03] p-6 relative group">
         <div className="w-full h-full flex items-center justify-center">
           <CanvasCompositor />
         </div>

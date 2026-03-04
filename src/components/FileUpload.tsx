@@ -54,8 +54,8 @@ function DropZone({
   );
 
   return (
-    <div
-      tabIndex={0}
+    <button
+      type="button"
       onDragOver={(e) => {
         e.preventDefault();
         setDragOver(true);
@@ -71,7 +71,7 @@ function DropZone({
       }}
       className={`
         flex flex-col items-center justify-center gap-3 p-8 rounded-2xl border-2 border-dashed
-        cursor-pointer transition-all duration-200 min-h-45
+        cursor-pointer transition-all duration-200 min-h-45 w-full
         ${getBorderClasses(file, dragOver)}
       `}
     >
@@ -104,7 +104,7 @@ function DropZone({
       </div>
 
       {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
-    </div>
+    </button>
   );
 }
 
