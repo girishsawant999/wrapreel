@@ -20,10 +20,6 @@ export interface ExportConfig {
   projectTitle: string;
 }
 
-/**
- * Self-contained video export pipeline.
- * Returns a cancel function. On success, downloads the resulting file.
- */
 export function startVideoExport(cfg: ExportConfig): () => void {
   const {
     videoUrl,
@@ -38,7 +34,10 @@ export function startVideoExport(cfg: ExportConfig): () => void {
   let isCancelled = false;
   let rAFId = 0;
   let progressInterval: ReturnType<typeof setInterval> | null = null;
-  let hiddenVideo: HTMLVideoElement | null = null;
+
+  // ✅ Definite assignment (not nullable anymore)
+  let hiddenVideo!: HTMLVideoElement;
+
   let recorder: MediaRecorder | null = null;
   let audioCtx: AudioContext | null = null;
   let timeUpdateHandler: (() => void) | null = null;
@@ -46,43 +45,56 @@ export function startVideoExport(cfg: ExportConfig): () => void {
 
   const cleanup = (cancelled = true) => {
     isCancelled = cancelled;
+
     cancelAnimationFrame(rAFId);
-    if (progressInterval) clearInterval(progressInterval);
+
+    if (progressInterval) {
+      clearInterval(progressInterval);
+      progressInterval = null;
+    }
+
     if (hiddenVideo) {
       if (timeUpdateHandler)
         hiddenVideo.removeEventListener("timeupdate", timeUpdateHandler);
-      if (endedHandler) hiddenVideo.removeEventListener("ended", endedHandler);
+
+      if (endedHandler)
+        hiddenVideo.removeEventListener("ended", endedHandler);
+
       hiddenVideo.pause();
       hiddenVideo.src = "";
     }
-    if (recorder && recorder.state !== "inactive") recorder.stop();
-    if (audioCtx) audioCtx.close().catch(() => undefined);
+
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
+    }
+
+    if (audioCtx) {
+      audioCtx.close().catch(() => undefined);
+    }
+
     if (cancelled) {
       dispatch({ type: "SET_EXPORTING", exporting: false });
       dispatch({ type: "SET_EXPORT_PROGRESS", progress: 0 });
     }
   };
 
-  // Run the async pipeline
   (async () => {
     try {
       dispatch({ type: "SET_EXPORTING", exporting: true });
       dispatch({ type: "SET_EXPORT_PROGRESS", progress: 0 });
 
-      // Setup offscreen canvas
+      // Canvas setup
       const canvas = document.createElement("canvas");
       canvas.width = CANVAS_WIDTH;
       canvas.height = CANVAS_HEIGHT;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        dispatch({ type: "SET_EXPORTING", exporting: false });
-        return;
-      }
 
-      // Load background image
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas context not available");
+
+      // Load background
       let bgImg: HTMLImageElement | null = null;
       if (backgroundUrl) {
-        bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
+        bgImg = await new Promise((resolve) => {
           const img = new Image();
           img.crossOrigin = "anonymous";
           img.onload = () => resolve(img);
@@ -91,26 +103,33 @@ export function startVideoExport(cfg: ExportConfig): () => void {
         });
       }
 
-      // Create hidden video
+      // ✅ Create video BEFORE any usage
       hiddenVideo = document.createElement("video");
       hiddenVideo.crossOrigin = "anonymous";
       hiddenVideo.playsInline = true;
       hiddenVideo.muted = false;
 
-      // Web Audio routing (silent to speakers, captured to stream)
+      // Audio routing
       let destNode: MediaStreamAudioDestinationNode | null = null;
+
       try {
-        const AudioCtor = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new AudioCtor();
-        destNode = audioCtx.createMediaStreamDestination();
-        const sourceNode = audioCtx.createMediaElementSource(hiddenVideo);
-        sourceNode.connect(destNode);
-      } catch (err) {
-        console.warn("Web Audio API failed, fallback to muted video", err);
+        const AudioCtor =
+          window.AudioContext ||
+          (window as typeof window & { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+
+        if (AudioCtor) {
+          audioCtx = new AudioCtor();
+          destNode = audioCtx.createMediaStreamDestination();
+          const sourceNode = audioCtx.createMediaElementSource(hiddenVideo);
+          sourceNode.connect(destNode);
+        }
+      } catch {
         hiddenVideo.muted = true;
       }
 
       hiddenVideo.src = videoUrl;
+
       await new Promise<void>((resolve) => {
         hiddenVideo.onloadedmetadata = () => resolve();
         hiddenVideo.onerror = () => resolve();
@@ -118,40 +137,48 @@ export function startVideoExport(cfg: ExportConfig): () => void {
 
       if (isCancelled) return;
 
-      // Rendering loop
+      // Render loop
       let isSkipping = false;
+
       const renderLoop = () => {
         if (isCancelled) return;
+
         if (!isSkipping) {
           renderExportFrame(
             ctx,
             bgImg,
             hiddenVideo,
             videoPadding,
-            videoRounding,
+            videoRounding
           );
         }
+
         rAFId = requestAnimationFrame(renderLoop);
       };
+
       renderLoop();
 
-      // Setup stream capture
+      // Capture stream
       const stream = canvas.captureStream(EXPORT_FPS);
 
       if (destNode) {
         const audioTracks = destNode.stream.getAudioTracks();
-        if (audioTracks.length > 0) stream.addTrack(audioTracks[0]);
+        if (audioTracks.length > 0) {
+          stream.addTrack(audioTracks[0]);
+        }
       } else {
         try {
           const videoStream = hiddenVideo.captureStream();
           const audioTracks = videoStream.getAudioTracks();
-          if (audioTracks.length > 0) stream.addTrack(audioTracks[0]);
+          if (audioTracks.length > 0) {
+            stream.addTrack(audioTracks[0]);
+          }
         } catch {
-          // No audio fallback
+          // ignore
         }
       }
 
-      // Select best supported MIME type
+      // Select MIME
       let selectedMimeType = "video/webm";
       for (const mimeType of EXPORT_MIME_TYPES) {
         if (MediaRecorder.isTypeSupported(mimeType)) {
@@ -163,7 +190,9 @@ export function startVideoExport(cfg: ExportConfig): () => void {
       recorder = new MediaRecorder(stream, {
         mimeType: selectedMimeType,
       });
+
       const chunks: Blob[] = [];
+
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.push(e.data);
       };
@@ -171,19 +200,24 @@ export function startVideoExport(cfg: ExportConfig): () => void {
       recorder.onstop = () => {
         dispatch({ type: "SET_EXPORTING", exporting: false });
         dispatch({ type: "SET_EXPORT_PROGRESS", progress: 0 });
+
         if (isCancelled) return;
 
         const blob = new Blob(chunks, { type: selectedMimeType });
         const url = URL.createObjectURL(blob);
+
         const a = document.createElement("a");
         a.href = url;
+
         const safeName =
           projectTitle
             .replaceAll(/[^a-zA-Z0-9_\- ]/g, "")
             .trim()
             .replaceAll(/\s+/g, "-") || "exported-video";
+
         a.download = `${safeName}.webm`;
         a.click();
+
         URL.revokeObjectURL(url);
       };
 
@@ -191,54 +225,72 @@ export function startVideoExport(cfg: ExportConfig): () => void {
 
       const duration = hiddenVideo.duration;
       const sortedRegions = [...skippedRegions].sort(
-        (a, b) => a.start - b.start,
+        (a, b) => a.start - b.start
       );
+
       const totalSkipped = totalSkippedDuration(sortedRegions);
 
       const finishExport = () => {
         cleanup(false);
-        if (hiddenVideo) hiddenVideo.pause();
-        if (recorder && recorder.state !== "inactive") recorder.stop();
+        hiddenVideo.pause();
+        recorder?.state !== "inactive" && recorder?.stop();
       };
 
-      // Handle skip regions during export
       timeUpdateHandler = () => {
         if (isCancelled || isSkipping) return;
+
         const ct = hiddenVideo.currentTime;
-        const hit = sortedRegions.find((r) => ct >= r.start && ct < r.end);
+
+        const hit = sortedRegions.find(
+          (r) => ct >= r.start && ct < r.end
+        );
+
         if (hit) {
           isSkipping = true;
-          if (recorder && recorder.state === "recording") recorder.pause();
+
+          if (recorder?.state === "recording") {
+            recorder.pause();
+          }
+
           if (hit.end >= duration) {
             finishExport();
             return;
           }
+
           hiddenVideo.currentTime = hit.end;
+
           hiddenVideo.addEventListener(
             "seeked",
             () => {
-              if (!isCancelled && recorder && recorder.state === "paused")
+              if (!isCancelled && recorder?.state === "paused") {
                 recorder.resume();
+              }
               isSkipping = false;
             },
-            { once: true },
+            { once: true }
           );
         }
       };
+
       hiddenVideo.addEventListener("timeupdate", timeUpdateHandler);
 
-      // Progress tracking
       progressInterval = setInterval(() => {
         if (hiddenVideo.paused && !isCancelled) return;
+
         const skippedSoFar = sortedRegions
           .filter((r) => r.end <= hiddenVideo.currentTime)
           .reduce((sum, r) => sum + (r.end - r.start), 0);
-        const effectiveCurrent = hiddenVideo.currentTime - skippedSoFar;
+
+        const effectiveCurrent =
+          hiddenVideo.currentTime - skippedSoFar;
+
         const effectiveDuration = duration - totalSkipped;
+
         const progress =
           effectiveDuration > 0
             ? (effectiveCurrent / effectiveDuration) * 100
             : 100;
+
         dispatch({
           type: "SET_EXPORT_PROGRESS",
           progress: Math.min(progress, 100),
@@ -246,9 +298,12 @@ export function startVideoExport(cfg: ExportConfig): () => void {
       }, EXPORT_PROGRESS_INTERVAL_MS);
 
       endedHandler = () => finishExport();
-      hiddenVideo.addEventListener("ended", endedHandler, { once: true });
 
-      await hiddenVideo.play().catch(console.error);
+      hiddenVideo.addEventListener("ended", endedHandler, {
+        once: true,
+      });
+
+      await hiddenVideo.play();
     } catch (err) {
       console.error("Export failed:", err);
       dispatch({ type: "SET_EXPORTING", exporting: false });
