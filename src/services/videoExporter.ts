@@ -35,12 +35,31 @@ export function startVideoExport(cfg: ExportConfig): () => void {
 
   let isCancelled = false;
   let rAFId = 0;
-  let progressInterval: ReturnType<typeof setInterval>;
+  let progressInterval: ReturnType<typeof setInterval> | null = null;
+  let hiddenVideo: HTMLVideoElement | null = null;
+  let recorder: MediaRecorder | null = null;
+  let audioCtx: AudioContext | null = null;
+  let timeUpdateHandler: (() => void) | null = null;
+  let endedHandler: (() => void) | null = null;
 
-  const cleanup = () => {
-    isCancelled = true;
+  const cleanup = (cancelled = true) => {
+    isCancelled = cancelled;
     cancelAnimationFrame(rAFId);
-    clearInterval(progressInterval);
+    if (progressInterval) clearInterval(progressInterval);
+    if (hiddenVideo) {
+      if (timeUpdateHandler)
+        hiddenVideo.removeEventListener("timeupdate", timeUpdateHandler);
+      if (endedHandler)
+        hiddenVideo.removeEventListener("ended", endedHandler);
+      hiddenVideo.pause();
+      hiddenVideo.src = "";
+    }
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    if (audioCtx) audioCtx.close().catch(() => undefined);
+    if (cancelled) {
+      dispatch({ type: "SET_EXPORTING", exporting: false });
+      dispatch({ type: "SET_EXPORT_PROGRESS", progress: 0 });
+    }
   };
 
   // Run the async pipeline
@@ -72,7 +91,7 @@ export function startVideoExport(cfg: ExportConfig): () => void {
       }
 
       // Create hidden video
-      const hiddenVideo = document.createElement("video");
+      hiddenVideo = document.createElement("video");
       hiddenVideo.crossOrigin = "anonymous";
       hiddenVideo.playsInline = true;
       hiddenVideo.muted = false;
@@ -81,7 +100,7 @@ export function startVideoExport(cfg: ExportConfig): () => void {
       let destNode: MediaStreamAudioDestinationNode | null = null;
       try {
         const AudioCtor = window.AudioContext || window.webkitAudioContext;
-        const audioCtx = new AudioCtor();
+        audioCtx = new AudioCtor();
         destNode = audioCtx.createMediaStreamDestination();
         const sourceNode = audioCtx.createMediaElementSource(hiddenVideo);
         sourceNode.connect(destNode);
@@ -140,7 +159,7 @@ export function startVideoExport(cfg: ExportConfig): () => void {
         }
       }
 
-      const recorder = new MediaRecorder(stream, {
+      recorder = new MediaRecorder(stream, {
         mimeType: selectedMimeType,
       });
       const chunks: Blob[] = [];
@@ -171,19 +190,19 @@ export function startVideoExport(cfg: ExportConfig): () => void {
       const totalSkipped = totalSkippedDuration(sortedRegions);
 
       const finishExport = () => {
-        cleanup();
-        hiddenVideo.pause();
-        if (recorder.state !== "inactive") recorder.stop();
+        cleanup(false);
+        if (hiddenVideo) hiddenVideo.pause();
+        if (recorder && recorder.state !== "inactive") recorder.stop();
       };
 
       // Handle skip regions during export
-      const handleTimeUpdate = () => {
+      timeUpdateHandler = () => {
         if (isCancelled || isSkipping) return;
         const ct = hiddenVideo.currentTime;
         const hit = sortedRegions.find((r) => ct >= r.start && ct < r.end);
         if (hit) {
           isSkipping = true;
-          if (recorder.state === "recording") recorder.pause();
+          if (recorder && recorder.state === "recording") recorder.pause();
           if (hit.end >= duration) {
             finishExport();
             return;
@@ -192,7 +211,7 @@ export function startVideoExport(cfg: ExportConfig): () => void {
           hiddenVideo.addEventListener(
             "seeked",
             () => {
-              if (!isCancelled && recorder.state === "paused")
+              if (!isCancelled && recorder && recorder.state === "paused")
                 recorder.resume();
               isSkipping = false;
             },
@@ -200,7 +219,7 @@ export function startVideoExport(cfg: ExportConfig): () => void {
           );
         }
       };
-      hiddenVideo.addEventListener("timeupdate", handleTimeUpdate);
+      hiddenVideo.addEventListener("timeupdate", timeUpdateHandler);
 
       // Progress tracking
       progressInterval = setInterval(() => {
@@ -220,9 +239,8 @@ export function startVideoExport(cfg: ExportConfig): () => void {
         });
       }, EXPORT_PROGRESS_INTERVAL_MS);
 
-      hiddenVideo.addEventListener("ended", () => finishExport(), {
-        once: true,
-      });
+      endedHandler = () => finishExport();
+      hiddenVideo.addEventListener("ended", endedHandler, { once: true });
 
       await hiddenVideo.play().catch(console.error);
     } catch (err) {
@@ -232,5 +250,5 @@ export function startVideoExport(cfg: ExportConfig): () => void {
     }
   })();
 
-  return cleanup;
+  return () => cleanup(true);
 }

@@ -83,7 +83,7 @@ function PlayerLayout() {
           Canvas Video Player
         </h1>
         <div className="flex items-center gap-4">
-          <span className="text-[11px] font-medium tracking-wide text-slate-400 uppercase hidden sm:inline">
+          <span className="text-[11px] font-medium tracking-wide text-slate-500 uppercase hidden sm:inline">
             Space to play/pause · ←→ to seek · Click word to jump
           </span>
           <button

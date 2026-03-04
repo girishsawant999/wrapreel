@@ -112,11 +112,13 @@ function TranscriptSidebar() {
 
   const getWordClasses = useCallback((isActive: boolean, isPast: boolean) => {
     return clsx(
-      isActive && "bg-blue-100 text-blue-800 font-medium scale-105",
+      "transition-all duration-150 rounded-sm",
+      isActive &&
+        "bg-blue-200/60 text-blue-900 shadow-[0_0_0_2px] shadow-blue-200/60 ring-1 ring-blue-300",
       !isActive && isPast && "text-slate-400",
       !isActive &&
         !isPast &&
-        "text-slate-600 hover:text-blue-500 hover:bg-blue-50/50",
+        "text-slate-600 hover:text-blue-600 hover:bg-blue-50/80",
     );
   }, []);
 
@@ -143,10 +145,10 @@ function TranscriptSidebar() {
         <button
           onClick={() => setIsEditMode(!isEditMode)}
           className={clsx(
-            "px-3 py-1.5 rounded-full text-xs font-medium transition-colors",
+            "px-3 py-1.5 rounded-full text-xs font-medium transition-colors border shadow-sm",
             isEditMode
-              ? "bg-red-100 text-red-700 hover:bg-red-200"
-              : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+              ? "bg-red-100 text-red-700 hover:bg-red-200 border-red-200"
+              : "bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-800 border-slate-200",
           )}
         >
           {isEditMode ? "Done Editing" : "Edit Skips"}

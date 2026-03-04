@@ -4,6 +4,7 @@ import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { formatTime } from "@/utils/formatTime";
 import { toAdjustedTime, totalSkippedDuration } from "@/utils/regions";
 import {
+  DownloadSimpleIcon,
   PauseIcon,
   PlayIcon,
   SpeakerHighIcon,
@@ -162,6 +163,8 @@ function PlaybackControls() {
 
         <div className="flex-1" />
 
+        <div className="w-px h-5 bg-slate-200 hidden sm:block" />
+
         {/* Speed selector */}
         <div className="flex items-center gap-1">
           {PLAYBACK_SPEEDS.map((s) => (
@@ -180,6 +183,8 @@ function PlaybackControls() {
           ))}
         </div>
 
+        <div className="w-px h-5 bg-slate-200 hidden sm:block" />
+
         {/* Volume */}
         <div className="flex items-center gap-2">
           <span className="text-slate-400" title="Volume">
@@ -194,6 +199,7 @@ function PlaybackControls() {
             onChange={handleVolume}
             className="!w-20"
           />
+          <div className="w-px h-5 bg-slate-200 hidden sm:block" />
         </div>
 
         {/* Export */}
@@ -218,9 +224,10 @@ function PlaybackControls() {
         ) : (
           <button
             onClick={exportVideo}
-            className="ml-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+            className="ml-2 flex items-center gap-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
           >
             Export
+            <DownloadSimpleIcon weight="bold" size={14} />
           </button>
         )}
       </div>
