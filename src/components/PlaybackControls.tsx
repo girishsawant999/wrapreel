@@ -96,6 +96,16 @@ function PlaybackControls() {
               <div className="w-px h-1 bg-slate-300 rounded-full" />
             </div>
           ))}
+          {/* Total Duration Tick */}
+          {duration > 0 && (
+            <div
+              className="absolute top-0 text-[10px] leading-tight text-slate-500 font-medium font-mono transform -translate-x-1/2 flex flex-col items-center gap-0.5"
+              style={{ left: `100%` }}
+            >
+              <span>{formatTime(duration)}</span>
+              <div className="w-px h-1 bg-slate-400 rounded-full" />
+            </div>
+          )}
         </div>
 
         {/* Progress slider */}
@@ -126,15 +136,20 @@ function PlaybackControls() {
                 Math.min(100, (region.end / (duration || 1)) * 100),
               );
               return (
-                <div
+                <button
                   key={`${region.start}-${region.end}`}
-                  className="absolute top-1/2 -translate-y-1/2 h-2.5 bg-[#ff4d4f] border border-white rounded-full shadow-[0_1px_3px_rgba(255,77,79,0.3)] z-0 hover:h-3 transition-all"
+                  className="absolute top-1/2 -translate-y-1/2 h-2.5 bg-[#ff4d4f] border border-white rounded-full shadow-[0_1px_3px_rgba(255,77,79,0.3)] z-10 hover:h-3 transition-all group pointer-events-auto cursor-pointer"
                   style={{
                     left: `${startPct}%`,
                     width: `${endPct - startPct}%`,
                   }}
-                  title="Skipped region"
-                />
+                  onClick={() => seek(region.start)}
+                  title={`Skip region: ${formatTime(region.start)} - ${formatTime(region.end)}`}
+                >
+                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-1.5 py-0.5 bg-red-600 text-white text-[10px] font-mono font-medium rounded shadow-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-30">
+                    {formatTime(region.start)} - {formatTime(region.end)}
+                  </div>
+                </button>
               );
             })}
           </div>
