@@ -10,6 +10,8 @@ interface DropZoneProps {
   fileName: string | null;
   onFile: (file: File) => void;
   icon: React.ReactNode;
+  /** Optional hint text shown below the label (e.g. aspect ratio). */
+  hint?: string | null;
   error?: string | null;
 }
 
@@ -33,6 +35,7 @@ function DropZone({
   fileName,
   onFile,
   icon,
+  hint,
   error,
 }: Readonly<DropZoneProps>) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -111,6 +114,7 @@ function DropZone({
 
       <div className="text-center">
         <p className="text-sm font-medium text-slate-700">{label}</p>
+        {hint && <p className="text-[10px] text-slate-400 mt-0.5">{hint}</p>}
         {hasFile ? (
           <p className="text-xs text-emerald-600 mt-1 truncate max-w-50">
             {fileName}

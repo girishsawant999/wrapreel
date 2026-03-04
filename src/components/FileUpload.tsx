@@ -76,6 +76,7 @@ export default function FileUpload() {
             fileName={config.videoFileName}
             onFile={handleVideo}
             icon={<span>🎬</span>}
+            hint="16:9 recommended"
           />
           <DropZone
             label="Background Image"
@@ -83,6 +84,7 @@ export default function FileUpload() {
             fileName={config.backgroundFileName}
             onFile={handleBackground}
             icon={<span>🖼️</span>}
+            hint="16:9 (1920×1080)"
           />
           <DropZone
             label="Transcript JSON"
