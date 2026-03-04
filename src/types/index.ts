@@ -4,7 +4,7 @@ export interface Word {
   text: string;
   start: number;
   end: number;
-  type: string;
+  type: "word" | "punctuation" | "spacing";
 }
 
 export interface Transcript {
@@ -12,44 +12,30 @@ export interface Transcript {
   words: Word[];
 }
 
-// ── Video position on canvas (normalized 0–1 values) ────────────────────────
+// ── Playback time (high-frequency — changes every frame) ────────────────────
 
-export interface VideoPosition {
-  /** Horizontal offset from left (0 = left edge, 1 = right edge) */
-  x: number;
-  /** Vertical offset from top (0 = top edge, 1 = bottom edge) */
-  y: number;
-  /** Width as fraction of canvas width */
-  width: number;
-  /** Height as fraction of canvas height */
-  height: number;
-}
-
-// ── Playback state ──────────────────────────────────────────────────────────
-
-export interface PlaybackState {
-  isPlaying: boolean;
+export interface PlaybackTime {
   currentTime: number;
   duration: number;
-  speed: number;
-  volume: number;
 }
 
-// ── Composite of all player state ───────────────────────────────────────────
+// ── Player config (low-frequency — changes on user action) ──────────────────
 
 export interface SkipRegion {
   start: number;
   end: number;
 }
 
-export interface PlayerState {
-  playback: PlaybackState;
+export interface PlayerConfig {
+  isPlaying: boolean;
+  speed: number;
+  volume: number;
   transcript: Transcript | null;
-  videoPosition: VideoPosition;
   videoPadding: number;
   videoRounding: number;
-  videoFile: File | null;
-  backgroundFile: File | null;
+  /** Filename only — no File objects in state */
+  videoFileName: string | null;
+  backgroundFileName: string | null;
   videoUrl: string | null;
   backgroundUrl: string | null;
   exporting: boolean;
@@ -69,15 +55,14 @@ export type PlayerAction =
   | { type: "SET_SPEED"; speed: number }
   | { type: "SET_VOLUME"; volume: number }
   | { type: "LOAD_TRANSCRIPT"; transcript: Transcript }
-  | { type: "LOAD_VIDEO"; file: File; url: string }
-  | { type: "LOAD_BACKGROUND"; file: File; url: string }
+  | { type: "LOAD_VIDEO"; fileName: string; url: string }
+  | { type: "LOAD_BACKGROUND"; fileName: string; url: string }
   | {
       type: "LOAD_DEFAULTS";
       videoUrl: string;
       backgroundUrl: string;
       transcript: Transcript;
     }
-  | { type: "SET_VIDEO_POSITION"; position: Partial<VideoPosition> }
   | { type: "SET_VIDEO_PADDING"; padding: number }
   | { type: "SET_VIDEO_ROUNDING"; rounding: number }
   | { type: "SET_EXPORTING"; exporting: boolean }

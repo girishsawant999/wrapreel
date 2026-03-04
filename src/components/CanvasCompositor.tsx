@@ -1,20 +1,25 @@
+import { CANVAS_HEIGHT, CANVAS_WIDTH } from "@/constants";
+import { useAnimationFrame } from "@/hooks/useAnimationFrame";
+import { usePlayerConfig, usePlayerDispatch } from "@/hooks/usePlayer";
 import { useCallback, useEffect, useRef } from "react";
 import * as THREE from "three";
-import { useAnimationFrame } from "../hooks/useAnimationFrame";
-import { usePlayer } from "../hooks/usePlayer";
 
-// ── Rounded rectangle helper ──────────────────────────────────────────────
+// ── Three.js helpers ────────────────────────────────────────────────────────
 
-function applyCoverTexture(tex: THREE.Texture, texW: number, texH: number, canvasW: number, canvasH: number) {
+function applyCoverTexture(
+  tex: THREE.Texture,
+  texW: number,
+  texH: number,
+  canvasW: number,
+  canvasH: number,
+) {
   const imageAspect = texW / texH;
   const canvasAspect = canvasW / canvasH;
 
   if (canvasAspect > imageAspect) {
-    // Canvas is wider than image, cut off top/bottom
     tex.repeat.set(1, imageAspect / canvasAspect);
     tex.offset.set(0, (1 - tex.repeat.y) / 2);
   } else {
-    // Canvas is taller than image, cut off left/right
     tex.repeat.set(canvasAspect / imageAspect, 1);
     tex.offset.set((1 - tex.repeat.x) / 2, 0);
   }
@@ -25,7 +30,7 @@ function createRoundedRectGeometry(
   h: number,
   r: number,
 ): THREE.ShapeGeometry {
-  r = Math.min(r, w / 2, h / 2); // clamp so radius never exceeds half-side
+  r = Math.min(r, w / 2, h / 2);
 
   const shape = new THREE.Shape();
   shape.moveTo(r, 0);
@@ -40,7 +45,6 @@ function createRoundedRectGeometry(
 
   const geo = new THREE.ShapeGeometry(shape, 32);
 
-  // Re-map UVs to [0,1] range so the video texture maps correctly
   const pos = geo.attributes.position;
   const uv = geo.attributes.uv;
   for (let i = 0; i < pos.count; i++) {
@@ -51,20 +55,14 @@ function createRoundedRectGeometry(
   return geo;
 }
 
-/**
- * Renders a Three.js scene with:
- *  - An orthographic camera looking at a 2D plane
- *  - A full-canvas background plane (texture from uploaded image)
- *  - A video plane positioned according to videoPosition (normalized 0–1)
- *
- * On every frame the VideoTexture is updated and currentTime is synced
- * back into React context.
- */
+// ── Component ───────────────────────────────────────────────────────────────
+
 export default function CanvasCompositor() {
-  const { state, dispatch, videoRef } = usePlayer();
+  const config = usePlayerConfig();
+  const { dispatch, videoRef } = usePlayerDispatch();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Three.js refs — persisted across renders, cleaned up on unmount
+  // Three.js refs
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.OrthographicCamera | null>(null);
@@ -73,9 +71,8 @@ export default function CanvasCompositor() {
   const bgTextureRef = useRef<THREE.Texture | null>(null);
   const videoTextureRef = useRef<THREE.VideoTexture | null>(null);
 
-  // Canvas logical size (16:9)
-  const CANVAS_W = 1920;
-  const CANVAS_H = 1080;
+  // Track whether we need an extra render after pause (for final frame)
+  const needsRenderRef = useRef(true);
 
   // ── Initialise scene, renderer, camera ──────────────────────────────────
 
@@ -83,22 +80,19 @@ export default function CanvasCompositor() {
     const container = containerRef.current;
     if (!container) return;
 
-    // Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(0x000000);
     container.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
-    // Scene
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    // Orthographic camera spanning [0, CANVAS_W] x [0, CANVAS_H]
     const camera = new THREE.OrthographicCamera(
       0,
-      CANVAS_W,
-      CANVAS_H,
+      CANVAS_WIDTH,
+      CANVAS_HEIGHT,
       0,
       0.1,
       10,
@@ -106,51 +100,47 @@ export default function CanvasCompositor() {
     camera.position.z = 1;
     cameraRef.current = camera;
 
-    // Background plane (full canvas)
-    const bgGeo = new THREE.PlaneGeometry(CANVAS_W, CANVAS_H);
+    // Background plane
+    const bgGeo = new THREE.PlaneGeometry(CANVAS_WIDTH, CANVAS_HEIGHT);
     const bgMat = new THREE.MeshBasicMaterial({ color: 0x1a1a2e });
     const bgMesh = new THREE.Mesh(bgGeo, bgMat);
-    bgMesh.position.set(CANVAS_W / 2, CANVAS_H / 2, 0);
+    bgMesh.position.set(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, 0);
     scene.add(bgMesh);
     bgMeshRef.current = bgMesh;
 
-    // Video plane (initially invisible, sized later)
+    // Video plane (initially invisible)
     const vidGeo = new THREE.PlaneGeometry(1, 1);
     const vidMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
     const vidMesh = new THREE.Mesh(vidGeo, vidMat);
-    vidMesh.position.z = 0.1; // in front of background
+    vidMesh.position.z = 0.1;
     vidMesh.visible = false;
     scene.add(vidMesh);
     videoMeshRef.current = vidMesh;
 
     // Responsive sizing
     const resize = () => {
-      const containerW = container.clientWidth;
-      const containerH = container.clientHeight;
+      const cW = container.clientWidth;
+      const cH = container.clientHeight;
+      const aspect = cW / cH;
+      const targetAspect = CANVAS_WIDTH / CANVAS_HEIGHT;
 
-      const aspect = containerW / containerH;
-      const targetAspect = CANVAS_W / CANVAS_H;
-
-      let w, h;
+      let w: number, h: number;
       if (aspect > targetAspect) {
-        // Container is wider than 16:9, fit to height
-        h = containerH;
+        h = cH;
         w = h * targetAspect;
       } else {
-        // Container is taller than 16:9, fit to width
-        w = containerW;
+        w = cW;
         h = w / targetAspect;
       }
 
       renderer.setSize(w, h);
       renderer.domElement.classList.add("rounded-xl", "shadow-lg");
-
-      // Keep camera exactly on the 16:9 canvas
       camera.left = 0;
-      camera.right = CANVAS_W;
-      camera.top = CANVAS_H;
+      camera.right = CANVAS_WIDTH;
+      camera.top = CANVAS_HEIGHT;
       camera.bottom = 0;
       camera.updateProjectionMatrix();
+      needsRenderRef.current = true;
     };
 
     resize();
@@ -167,53 +157,66 @@ export default function CanvasCompositor() {
       renderer.domElement.remove();
       rendererRef.current = null;
     };
-  }, []); // mount once
+  }, []);
 
   // ── Load background texture ─────────────────────────────────────────────
 
   useEffect(() => {
     const mesh = bgMeshRef.current;
-    if (!mesh || !state.backgroundUrl) return;
+    if (!mesh || !config.backgroundUrl) return;
 
     const loader = new THREE.TextureLoader();
-    loader.load(state.backgroundUrl, (tex) => {
+    loader.load(config.backgroundUrl, (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
-      // Object-fit cover (assuming the loaded image provides its dimensions)
-      applyCoverTexture(tex, tex.image.width, tex.image.height, CANVAS_W, CANVAS_H);
+      applyCoverTexture(
+        tex,
+        tex.image.width,
+        tex.image.height,
+        CANVAS_WIDTH,
+        CANVAS_HEIGHT,
+      );
 
-      // Dispose old
       bgTextureRef.current?.dispose();
       bgTextureRef.current = tex;
-      (mesh.material as THREE.MeshBasicMaterial).map = tex;
-      (mesh.material as THREE.MeshBasicMaterial).color.set(0xffffff);
-      (mesh.material as THREE.MeshBasicMaterial).needsUpdate = true;
+      const mat = mesh.material as THREE.MeshBasicMaterial;
+      mat.map = tex;
+      mat.color.set(0xffffff);
+      mat.needsUpdate = true;
+      needsRenderRef.current = true;
     });
 
     return () => {
       bgTextureRef.current?.dispose();
       bgTextureRef.current = null;
     };
-  }, [state.backgroundUrl]);
+  }, [config.backgroundUrl]);
 
   // ── Create / sync hidden <video> element ────────────────────────────────
 
   useEffect(() => {
-    if (!state.videoUrl) return;
+    if (!config.videoUrl) return;
 
     const video = document.createElement("video");
-    video.src = state.videoUrl;
+    video.src = config.videoUrl;
     video.crossOrigin = "anonymous";
     video.playsInline = true;
     video.preload = "auto";
     video.muted = false;
-    video.volume = state.playback.volume;
+    video.volume = config.volume;
     video.loop = false;
 
     video.addEventListener("loadedmetadata", () => {
       dispatch({ type: "SET_DURATION", duration: video.duration });
       if (videoTextureRef.current) {
-        applyCoverTexture(videoTextureRef.current, video.videoWidth, video.videoHeight, CANVAS_W, CANVAS_H);
+        applyCoverTexture(
+          videoTextureRef.current,
+          video.videoWidth,
+          video.videoHeight,
+          CANVAS_WIDTH,
+          CANVAS_HEIGHT,
+        );
       }
+      needsRenderRef.current = true;
     });
 
     video.addEventListener("ended", () => {
@@ -222,22 +225,28 @@ export default function CanvasCompositor() {
 
     videoRef.current = video;
 
-    // Create VideoTexture
     const tex = new THREE.VideoTexture(video);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
     if (video.videoWidth && video.videoHeight) {
-      applyCoverTexture(tex, video.videoWidth, video.videoHeight, CANVAS_W, CANVAS_H);
+      applyCoverTexture(
+        tex,
+        video.videoWidth,
+        video.videoHeight,
+        CANVAS_WIDTH,
+        CANVAS_HEIGHT,
+      );
     }
     videoTextureRef.current?.dispose();
     videoTextureRef.current = tex;
 
     const mesh = videoMeshRef.current;
     if (mesh) {
-      (mesh.material as THREE.MeshBasicMaterial).map = tex;
-      (mesh.material as THREE.MeshBasicMaterial).color.set(0xffffff);
-      (mesh.material as THREE.MeshBasicMaterial).needsUpdate = true;
+      const mat = mesh.material as THREE.MeshBasicMaterial;
+      mat.map = tex;
+      mat.color.set(0xffffff);
+      mat.needsUpdate = true;
       mesh.visible = true;
     }
 
@@ -249,57 +258,50 @@ export default function CanvasCompositor() {
       videoTextureRef.current?.dispose();
       videoTextureRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.videoUrl, dispatch, videoRef]);
+  }, [config.videoUrl, dispatch, videoRef]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── Sync playback state → <video> element ──────────────────────────────
+  // ── Sync playback state → <video> ──────────────────────────────────────
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (state.playback.isPlaying) {
+    if (config.isPlaying) {
       video.play().catch(() => {});
     } else {
       video.pause();
+      needsRenderRef.current = true; // render one more frame after pause
     }
-  }, [state.playback.isPlaying, videoRef]);
+  }, [config.isPlaying, videoRef]);
 
   useEffect(() => {
     const video = videoRef.current;
-    if (video) video.playbackRate = state.playback.speed;
-  }, [state.playback.speed, videoRef]);
+    if (video) video.playbackRate = config.speed;
+  }, [config.speed, videoRef]);
 
   useEffect(() => {
     const video = videoRef.current;
-    if (video) video.volume = state.playback.volume;
-  }, [state.playback.volume, videoRef]);
+    if (video) video.volume = config.volume;
+  }, [config.volume, videoRef]);
 
-  // ── Update video plane geometry, position & rounding from padding ─────────
+  // ── Update video plane geometry & rounding ─────────────────────────────
 
   useEffect(() => {
     const mesh = videoMeshRef.current;
     if (!mesh) return;
 
-    // Use padding and rounding from context to inset the video
-    const padding = state.videoPadding;
-    const rounding = state.videoRounding;
-    const pw = Math.max(1, CANVAS_W - 2 * padding);
-    const ph = Math.max(1, CANVAS_H - 2 * padding);
+    const padding = config.videoPadding;
+    const rounding = config.videoRounding;
+    const pw = Math.max(1, CANVAS_WIDTH - 2 * padding);
+    const ph = Math.max(1, CANVAS_HEIGHT - 2 * padding);
 
-    // Dispose old geometry
     mesh.geometry.dispose();
-
-    // Create new rounded rect geometry at actual pixel size
-    const geo = createRoundedRectGeometry(pw, ph, rounding);
-    mesh.geometry = geo;
+    mesh.geometry = createRoundedRectGeometry(pw, ph, rounding);
     mesh.scale.set(1, 1, 1);
-
-    // Position: shape starts at (0,0)→(pw,ph). Place bottom-left at (padding, padding).
-    // Camera: bottom=0, top=CANVAS_H. So (padding, padding) puts the bottom-left edge correctly.
     mesh.position.set(padding, padding, 0.1);
-  }, [state.videoPadding, state.videoRounding]);
+    needsRenderRef.current = true;
+  }, [config.videoPadding, config.videoRounding]);
 
-  // ── Render loop + time sync ─────────────────────────────────────────────
+  // ── Render loop ─────────────────────────────────────────────────────────
 
   const renderFrame = useCallback(() => {
     const renderer = rendererRef.current;
@@ -307,22 +309,37 @@ export default function CanvasCompositor() {
     const camera = cameraRef.current;
     if (!renderer || !scene || !camera) return;
 
-    // Sync currentTime to context (every frame for smooth word tracking)
     const video = videoRef.current;
     if (video && !video.paused) {
+      // Throttled time sync happens inside the provider; just dispatch
       dispatch({ type: "SET_TIME", time: video.currentTime });
     }
 
-    // Update video texture
     if (videoTextureRef.current) {
       videoTextureRef.current.needsUpdate = true;
     }
 
     renderer.render(scene, camera);
+    needsRenderRef.current = false;
   }, [dispatch, videoRef]);
 
-  // Always run the render loop (even when paused, so the canvas stays painted)
-  useAnimationFrame(renderFrame, true);
+  // Run animation frame when playing OR when a one-shot render is needed
+  const isPlaying = config.isPlaying;
+  const shouldAnimate = isPlaying || needsRenderRef.current;
+  useAnimationFrame(renderFrame, shouldAnimate);
+
+  // Also do a single render when paused but needsRender is true
+  useEffect(() => {
+    if (!isPlaying && needsRenderRef.current) {
+      renderFrame();
+    }
+  }, [
+    isPlaying,
+    renderFrame,
+    config.videoPadding,
+    config.videoRounding,
+    config.backgroundUrl,
+  ]);
 
   return (
     <div

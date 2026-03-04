@@ -1,29 +1,63 @@
+import {
+  usePlaybackTime,
+  usePlayerConfig,
+  usePlayerDispatch,
+} from "@/hooks/usePlayer";
+import { usePlayerActions } from "@/hooks/usePlayerActions";
+import { formatTime } from "@/utils/formatTime";
+import { Info } from "@phosphor-icons/react";
 import clsx from "clsx";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePlayer } from "../hooks/usePlayer";
-import { usePlayerActions } from "../hooks/usePlayerActions";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RangeInput } from "./RangeInput";
 
-export default function TranscriptSidebar() {
-  const { state, dispatch } = usePlayer();
-  const { seek, skipRegion, unskipRegion } = usePlayerActions();
-  const { transcript, playback } = state;
-  const { currentTime } = playback;
+// ── Helpers ─────────────────────────────────────────────────────────────────
 
-  const [isEditMode, setIsEditMode] = useState<boolean>(false);
+/**
+ * Binary search for the active word index at a given time.
+ * Words must be sorted by `start`. Falls back to -1 if none match.
+ */
+function findActiveWordIndex(
+  words: { start: number; end: number }[],
+  time: number,
+): number {
+  let lo = 0;
+  let hi = words.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    if (time < words[mid].start) {
+      hi = mid - 1;
+    } else if (time >= words[mid].end) {
+      lo = mid + 1;
+    } else {
+      return mid;
+    }
+  }
+  return -1;
+}
+
+// ── Component ───────────────────────────────────────────────────────────────
+
+function TranscriptSidebar() {
+  const config = usePlayerConfig();
+  const { dispatch } = usePlayerDispatch();
+  const { currentTime } = usePlaybackTime();
+  const { seek, skipRegion, unskipRegion } = usePlayerActions();
+  const { transcript, skippedRegions } = config;
+
+  const [isEditMode, setIsEditMode] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const activeWordRef = useRef<HTMLButtonElement | null>(null);
-  const lastActiveIndex = useRef<number>(-1);
+  const lastActiveIndex = useRef(-1);
 
-  // ── Find the active word index ────────────────────────────────────────────
+  // ── Find the active word index (binary search) ────────────────────────────
 
   const activeIndex = useMemo(() => {
     if (!transcript) return -1;
-    return transcript.words.findIndex(
-      (w) => currentTime >= w.start && currentTime < w.end,
-    );
+    return findActiveWordIndex(transcript.words, currentTime);
   }, [transcript, currentTime]);
+
+  // ── Group words into paragraphs ───────────────────────────────────────────
 
   const groups = useMemo(() => {
     if (!transcript) return [];
@@ -39,7 +73,6 @@ export default function TranscriptSidebar() {
     transcript.words.forEach((word, index) => {
       const prevWord = index > 0 ? transcript.words[index - 1] : null;
       const isNewSentence = prevWord && /[.!?]$/.test(prevWord.text);
-      // Fallback: chunk every ~10s if sentences are too long
       const isTooLong = currentGroup && word.start - currentGroup.start > 15;
 
       if (!currentGroup || isNewSentence || isTooLong) {
@@ -61,44 +94,33 @@ export default function TranscriptSidebar() {
     }));
   }, [transcript]);
 
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-  };
-
-  // ── Auto-scroll when active word changes ──────────────────────────────────
+  // ── Auto-scroll on active word change ─────────────────────────────────────
 
   useEffect(() => {
     if (activeIndex === lastActiveIndex.current) return;
     lastActiveIndex.current = activeIndex;
 
-    if (activeWordRef.current) {
-      activeWordRef.current.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    }
+    activeWordRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
   }, [activeIndex]);
 
   // ── Click handler ─────────────────────────────────────────────────────────
 
-  const handleWordClick = useCallback(
-    (start: number) => {
-      seek(start);
-    },
-    [seek],
-  );
-
-  // ── Empty state ───────────────────────────────────────────────────────────
+  const handleWordClick = useCallback((start: number) => seek(start), [seek]);
 
   const getWordClasses = useCallback((isActive: boolean, isPast: boolean) => {
     return clsx(
       isActive && "bg-blue-100 text-blue-800 font-medium scale-105",
       !isActive && isPast && "text-slate-400",
-      !isActive && !isPast && "text-slate-600 hover:text-blue-500 hover:bg-blue-50/50",
+      !isActive &&
+        !isPast &&
+        "text-slate-600 hover:text-blue-500 hover:bg-blue-50/50",
     );
   }, []);
+
+  // ── Empty state ───────────────────────────────────────────────────────────
 
   if (!transcript) {
     return (
@@ -133,19 +155,7 @@ export default function TranscriptSidebar() {
 
       {isEditMode && (
         <div className="px-4 py-3 bg-gray-50 border-b border-gray-100 flex items-start gap-2.5 shrink-0">
-          <svg
-            className="w-4 h-4 text-gray-500 mt-0.5 shrink-0"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
+          <Info size={16} className="text-gray-500 mt-0.5 shrink-0" />
           <p className="text-[11px] text-gray-400 leading-relaxed">
             Click on individual words to toggle skipping them, or use the{" "}
             <strong>Skip all</strong> button next to a timestamp to skip an
@@ -160,27 +170,23 @@ export default function TranscriptSidebar() {
         className="flex-1 overflow-y-auto px-5 py-4 transcript-scroll space-y-4"
       >
         {groups.map((group, groupIndex) => {
-          const isSkipped = state.skippedRegions.some(
+          const isSkipped = skippedRegions.some(
             (region) => group.start >= region.start && group.end <= region.end,
-          );
-
-          const containerClasses = clsx(
-            "flex gap-4 group p-2 rounded-lg transition-all hover:bg-slate-50",
-            isSkipped && "bg-slate-100 opacity-60 grayscale-[50%]",
           );
 
           return (
             <div
               key={`group-${group.start}-${groupIndex}`}
-              className={containerClasses}
+              className={clsx(
+                "flex gap-4 group p-2 rounded-lg transition-all hover:bg-slate-50",
+                isSkipped && "bg-slate-100 opacity-60 grayscale-[50%]",
+              )}
             >
               <div className="flex flex-col gap-1 w-16 shrink-0 pt-1.5">
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (!isEditMode) {
-                      seek(group.start);
-                    }
+                    if (!isEditMode) seek(group.start);
                   }}
                   className={clsx(
                     "text-blue-600/70 hover:text-blue-600 font-mono text-xs text-left transition-colors",
@@ -206,7 +212,7 @@ export default function TranscriptSidebar() {
                     className={clsx(
                       "mt-1 px-1.5 py-1 text-[10px] font-medium rounded-md shadow-sm transition-colors w-full focus:outline-none",
                       isSkipped
-                        ? "text-slate-600 bg-slate-200 hover:bg-slate-300"
+                        ? "text-green-700 bg-green-100 hover:bg-green-200 border border-green-300"
                         : "text-white bg-red-500 hover:bg-red-600",
                     )}
                   >
@@ -219,7 +225,7 @@ export default function TranscriptSidebar() {
                   const i = group.originalIndices[wIdx];
                   const isActive = i === activeIndex;
                   const isPast = word.end <= currentTime;
-                  const isWordSkipped = state.skippedRegions.some(
+                  const isWordSkipped = skippedRegions.some(
                     (region) =>
                       word.start >= region.start && word.end <= region.end,
                   );
@@ -235,7 +241,7 @@ export default function TranscriptSidebar() {
                           if (isWordSkipped) {
                             unskipRegion(word.start, word.end);
                           } else {
-                            skipRegion(word.start, word.end, false); // False means don't auto-seek
+                            skipRegion(word.start, word.end, false);
                           }
                         } else {
                           handleWordClick(word.start);
@@ -247,8 +253,12 @@ export default function TranscriptSidebar() {
                         isWordSkipped
                           ? "text-slate-400 line-through decoration-slate-400 decoration-1 bg-slate-100/50"
                           : getWordClasses(isActive, isPast),
-                        isEditMode && !isWordSkipped && "hover:bg-red-100 hover:text-red-700",
-                        isEditMode && isWordSkipped && "hover:bg-green-100 hover:text-green-700 hover:no-underline",
+                        isEditMode &&
+                          !isWordSkipped &&
+                          "hover:bg-red-100 hover:text-red-700",
+                        !isEditMode &&
+                          isWordSkipped &&
+                          "hover:bg-green-100 hover:text-green-700 hover:no-underline",
                       )}
                       title={
                         isEditMode
@@ -279,7 +289,7 @@ export default function TranscriptSidebar() {
             <div className="flex justify-between text-xs text-slate-500 mb-1.5">
               <span>Padding</span>
               <span className="font-mono text-slate-400">
-                {state.videoPadding}px
+                {config.videoPadding}px
               </span>
             </div>
             <RangeInput
@@ -287,7 +297,7 @@ export default function TranscriptSidebar() {
               min={0}
               max={220}
               step={1}
-              value={state.videoPadding}
+              value={config.videoPadding}
               onChange={(e) =>
                 dispatch({
                   type: "SET_VIDEO_PADDING",
@@ -302,7 +312,7 @@ export default function TranscriptSidebar() {
             <div className="flex justify-between text-xs text-slate-500 mb-1.5">
               <span>Corner Radius</span>
               <span className="font-mono text-slate-400">
-                {state.videoRounding}px
+                {config.videoRounding}px
               </span>
             </div>
             <RangeInput
@@ -310,7 +320,7 @@ export default function TranscriptSidebar() {
               min={0}
               max={64}
               step={1}
-              value={state.videoRounding}
+              value={config.videoRounding}
               onChange={(e) =>
                 dispatch({
                   type: "SET_VIDEO_ROUNDING",
@@ -324,3 +334,5 @@ export default function TranscriptSidebar() {
     </div>
   );
 }
+
+export default memo(TranscriptSidebar);

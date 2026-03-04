@@ -1,19 +1,37 @@
-import { useEffect } from "react";
-import { usePlayer } from "../hooks/usePlayer";
-import { usePlayerActions } from "../hooks/usePlayerActions";
+import {
+  usePlaybackTime,
+  usePlayerConfig,
+  usePlayerDispatch,
+} from "@/hooks/usePlayer";
+import { usePlayerActions } from "@/hooks/usePlayerActions";
+import { memo, useEffect, useRef } from "react";
 import CanvasCompositor from "./CanvasCompositor";
 import PlaybackControls from "./PlaybackControls";
 import TranscriptSidebar from "./TranscriptSidebar";
 
-export default function PlayerLayout() {
-  const { state, dispatch } = usePlayer();
+const GRID_STYLE = {
+  gridTemplateColumns: "minmax(280px, 1fr) 3fr",
+  gridTemplateRows: "auto 1fr auto",
+  gap: "24px",
+} as const;
+
+function PlayerLayout() {
+  const config = usePlayerConfig();
+  const { dispatch } = usePlayerDispatch();
+  const time = usePlaybackTime();
   const { togglePlay, seek } = usePlayerActions();
+
+  // Use refs for values that change frequently so the keydown handler
+  // doesn't need to be re-registered every frame.
+  const currentTimeRef = useRef(time.currentTime);
+  const durationRef = useRef(time.duration);
+  currentTimeRef.current = time.currentTime;
+  durationRef.current = time.duration;
 
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if user is typing in an input
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement
@@ -27,48 +45,39 @@ export default function PlayerLayout() {
           break;
         case "ArrowLeft":
           e.preventDefault();
-          seek(Math.max(0, state.playback.currentTime - 5));
+          seek(Math.max(0, currentTimeRef.current - 5));
           break;
         case "ArrowRight":
           e.preventDefault();
-          seek(
-            Math.min(state.playback.duration, state.playback.currentTime + 5),
-          );
+          seek(Math.min(durationRef.current, currentTimeRef.current + 5));
           break;
       }
     };
 
     globalThis.addEventListener("keydown", handleKeyDown);
     return () => globalThis.removeEventListener("keydown", handleKeyDown);
-  }, [togglePlay, seek, state.playback.currentTime, state.playback.duration]);
+  }, [togglePlay, seek]);
 
   // ── Auto-skip logic ─────────────────────────────────────────────────────
 
   useEffect(() => {
-    const { currentTime } = state.playback;
-    const { skippedRegions } = state;
+    const { currentTime } = time;
+    const { skippedRegions } = config;
 
-    if (skippedRegions && skippedRegions.length > 0) {
+    if (skippedRegions.length > 0) {
       const regionToSkip = skippedRegions.find(
         (region) => currentTime >= region.start && currentTime < region.end,
       );
-
-      if (regionToSkip) {
-        seek(regionToSkip.end);
-      }
+      if (regionToSkip) seek(regionToSkip.end);
     }
-  }, [state.playback.currentTime, state.skippedRegions, seek]);
+  }, [time.currentTime, config.skippedRegions, seek]);
 
   return (
     <div
       className="h-screen bg-slate-50 grid p-4 sm:p-6 lg:p-8 text-slate-800"
-      style={{
-        gridTemplateColumns: "minmax(280px, 1fr) 3fr",
-        gridTemplateRows: "auto 1fr auto",
-        gap: "24px",
-      }}
+      style={GRID_STYLE}
     >
-      {/* Header — spans full width */}
+      {/* Header */}
       <header className="col-span-2 flex items-center justify-between px-6 py-4 bg-white rounded-2xl border border-blue-100 shadow-[0_4px_24px_rgba(59,130,246,0.03)]">
         <h1 className="text-[15px] font-semibold tracking-tight text-slate-900">
           Canvas Video Player
@@ -86,22 +95,24 @@ export default function PlayerLayout() {
         </div>
       </header>
 
-      {/* Sidebar — left column, spans canvas + controls rows */}
+      {/* Sidebar */}
       <aside className="row-span-2 bg-white rounded-2xl border border-blue-100 shadow-[0_4px_24px_rgba(59,130,246,0.03)] min-h-0 overflow-hidden flex flex-col">
         <TranscriptSidebar />
       </aside>
 
-      {/* Canvas — right column, main row */}
+      {/* Canvas */}
       <div className="flex items-center justify-center min-h-0 overflow-hidden bg-white rounded-2xl border border-blue-100 shadow-[0_4px_24px_rgba(59,130,246,0.03)] p-6 relative group">
         <div className="w-full h-full flex items-center justify-center">
           <CanvasCompositor />
         </div>
       </div>
 
-      {/* Controls — right column, below canvas */}
+      {/* Controls */}
       <div>
         <PlaybackControls />
       </div>
     </div>
   );
 }
+
+export default memo(PlayerLayout);

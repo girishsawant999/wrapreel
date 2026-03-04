@@ -1,12 +1,14 @@
+import ErrorBoundary from "@/components/ErrorBoundary";
+import FileUpload from "@/components/FileUpload";
+import PlayerLayout from "@/components/PlayerLayout";
+import { PlayerProvider } from "@/context/PlayerContext";
+import { usePlayerConfig, usePlayerDispatch } from "@/hooks/usePlayer";
+import type { Transcript } from "@/types";
 import { useEffect, useRef } from "react";
-import FileUpload from "./components/FileUpload";
-import PlayerLayout from "./components/PlayerLayout";
-import { PlayerProvider } from "./context/PlayerContext";
-import { usePlayer } from "./hooks/usePlayer";
-import type { Transcript } from "./types";
 
 function AppContent() {
-  const { state, dispatch } = usePlayer();
+  const config = usePlayerConfig();
+  const { dispatch } = usePlayerDispatch();
   const defaultsLoadedRef = useRef(false);
 
   // Auto-load sample inputs on mount
@@ -30,12 +32,18 @@ function AppContent() {
   }, [dispatch]);
 
   const allLoaded = !!(
-    state.videoUrl &&
-    state.backgroundUrl &&
-    state.transcript
+    config.videoUrl &&
+    config.backgroundUrl &&
+    config.transcript
   );
 
-  return allLoaded ? <PlayerLayout /> : <FileUpload />;
+  return allLoaded ? (
+    <ErrorBoundary>
+      <PlayerLayout />
+    </ErrorBoundary>
+  ) : (
+    <FileUpload />
+  );
 }
 
 function App() {

@@ -1,32 +1,50 @@
+import { PLAYBACK_SPEEDS } from "@/constants";
+import { usePlaybackTime, usePlayerConfig } from "@/hooks/usePlayer";
+import { usePlayerActions } from "@/hooks/usePlayerActions";
+import { formatTime } from "@/utils/formatTime";
+import { toAdjustedTime, totalSkippedDuration } from "@/utils/regions";
+import {
+  PauseIcon,
+  PlayIcon,
+  SpeakerHighIcon,
+  SpeakerLowIcon,
+  SpeakerNoneIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import clsx from "clsx";
-import { useCallback } from "react";
-import { usePlayer } from "../hooks/usePlayer";
-import { usePlayerActions } from "../hooks/usePlayerActions";
+import { memo, useCallback, useMemo } from "react";
 import { RangeInput } from "./RangeInput";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function formatTime(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-const SPEEDS = [0.5, 1, 1.5, 2];
-
-function getVolumeIcon(volume: number): string {
-  if (volume === 0) return "\uD83D\uDD07";
-  if (volume < 0.5) return "\uD83D\uDD09";
-  return "\uD83D\uDD0A";
+function getVolumeIcon(volume: number) {
+  if (volume === 0) return <SpeakerNoneIcon size={16} />;
+  if (volume < 0.5) return <SpeakerLowIcon size={16} />;
+  return <SpeakerHighIcon size={16} />;
 }
 
 // ── Component ───────────────────────────────────────────────────────────────
 
-export default function PlaybackControls() {
-  const { state } = usePlayer();
-  const { togglePlay, seek, setSpeed, setVolume, exportVideo, cancelExport } = usePlayerActions();
-  const { isPlaying, currentTime, duration, speed, volume } = state.playback;
-  const { exporting, exportProgress } = state;
+function PlaybackControls() {
+  const config = usePlayerConfig();
+  const { currentTime, duration } = usePlaybackTime();
+  const { togglePlay, seek, setSpeed, setVolume, exportVideo, cancelExport } =
+    usePlayerActions();
+  const {
+    isPlaying,
+    speed,
+    volume,
+    exporting,
+    exportProgress,
+    skippedRegions,
+  } = config;
+
+  const sortedSkipped = useMemo(
+    () => [...skippedRegions].sort((a, b) => a.start - b.start),
+    [skippedRegions],
+  );
+  const adjustedDuration = duration - totalSkippedDuration(sortedSkipped);
+  const adjustedCurrentTime = toAdjustedTime(currentTime, sortedSkipped);
 
   const handleSeek = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -42,35 +60,34 @@ export default function PlaybackControls() {
     [setVolume],
   );
 
-  const generateIntervalTicks = () => {
-    const ticks = [];
+  const intervalTicks = useMemo(() => {
+    const ticks: { time: number; percent: number }[] = [];
     if (!duration) return ticks;
 
+    const effectiveDuration =
+      adjustedDuration > 0 ? adjustedDuration : duration;
+
     let intervalSeconds = 5;
-    if (duration > 600) intervalSeconds = 60;
-    else if (duration > 300) intervalSeconds = 30;
-    else if (duration > 120) intervalSeconds = 15;
-    else if (duration > 30) intervalSeconds = 10;
+    if (effectiveDuration > 600) intervalSeconds = 60;
+    else if (effectiveDuration > 300) intervalSeconds = 30;
+    else if (effectiveDuration > 120) intervalSeconds = 15;
+    else if (effectiveDuration > 30) intervalSeconds = 10;
 
     for (let t = 0; t <= duration; t += intervalSeconds) {
-      const pct = (t / duration) * 100;
-      ticks.push({ time: t, percent: pct });
+      ticks.push({ time: t, percent: (t / duration) * 100 });
     }
     return ticks;
-  };
-
-  const intervalTicks = generateIntervalTicks();
+  }, [duration, adjustedDuration]);
 
   return (
-    <div className="flex flex-col gap-3 px-5 py-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
+    <div className="flex flex-col gap-5 px-5 py-5 bg-white rounded-2xl border border-slate-200 shadow-sm">
       {/* Timeline Editor Area */}
-      <div className="relative w-full flex flex-col gap-2 shrink-0">
-        
-        {/* Top Interval Fixed Timestamps Track */}
+      <div className="relative w-full flex flex-col gap-3 shrink-0">
+        {/* Interval timestamps */}
         <div className="relative w-full h-4 pointer-events-none mt-1">
-          {intervalTicks.map((tick, i) => (
+          {intervalTicks.map((tick) => (
             <div
-              key={`tick-${i}`}
+              key={`tick-${tick.time}`}
               className="absolute top-0 text-[10px] leading-tight text-slate-400 font-medium font-mono transform -translate-x-1/2 flex flex-col items-center gap-0.5"
               style={{ left: `${tick.percent}%` }}
             >
@@ -80,7 +97,7 @@ export default function PlaybackControls() {
           ))}
         </div>
 
-        {/* Current Progress Range Input Track */}
+        {/* Progress slider */}
         <div className="relative w-full h-2 flex items-center rounded-full">
           <RangeInput
             variant="medium"
@@ -93,27 +110,33 @@ export default function PlaybackControls() {
           />
         </div>
 
-        {/* Skipped Timeline Chips Track */}
-        {state.skippedRegions.length > 0 && (
-        <div className="relative w-full h-3 rounded-full pointer-events-none mb-1">
-          {/* Background track indicator for skipped timeline context */}
-          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1 bg-slate-100 rounded-full" />
-          
-          {state.skippedRegions.map((region, i) => {
-            const startPercent = Math.max(0, Math.min(100, (region.start / (duration || 1)) * 100));
-            const endPercent = Math.max(0, Math.min(100, (region.end / (duration || 1)) * 100));
-            const widthPercent = endPercent - startPercent;
+        {/* Skip region chips */}
+        {skippedRegions.length > 0 && (
+          <div className="relative w-full h-3 rounded-full pointer-events-none mb-1">
+            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1 bg-slate-100 rounded-full" />
 
-            return (
-              <div
-                key={`chip-${i}`}
-                className="absolute top-1/2 -translate-y-1/2 h-2.5 bg-[#ff4d4f] border border-white rounded-full shadow-[0_1px_3px_rgba(255,77,79,0.3)] z-0 hover:h-3 transition-all"
-                style={{ left: `${startPercent}%`, width: `${widthPercent}%` }}
-                title="Skipped region"
-              />
-            );
-          })}
-        </div>
+            {skippedRegions.map((region) => {
+              const startPct = Math.max(
+                0,
+                Math.min(100, (region.start / (duration || 1)) * 100),
+              );
+              const endPct = Math.max(
+                0,
+                Math.min(100, (region.end / (duration || 1)) * 100),
+              );
+              return (
+                <div
+                  key={`${region.start}-${region.end}`}
+                  className="absolute top-1/2 -translate-y-1/2 h-2.5 bg-[#ff4d4f] border border-white rounded-full shadow-[0_1px_3px_rgba(255,77,79,0.3)] z-0 hover:h-3 transition-all"
+                  style={{
+                    left: `${startPct}%`,
+                    width: `${endPct - startPct}%`,
+                  }}
+                  title="Skipped region"
+                />
+              );
+            })}
+          </div>
         )}
       </div>
 
@@ -126,28 +149,22 @@ export default function PlaybackControls() {
           title={isPlaying ? "Pause" : "Play"}
         >
           {isPlaying ? (
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
-              <rect x="2" y="1" width="3.5" height="12" rx="1" />
-              <rect x="8.5" y="1" width="3.5" height="12" rx="1" />
-            </svg>
+            <PauseIcon size={14} weight="fill" />
           ) : (
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
-              <path d="M3 1.5v11l9-5.5z" />
-            </svg>
+            <PlayIcon size={14} weight="fill" />
           )}
         </button>
 
         {/* Time display */}
         <span className="font-mono text-xs text-slate-500 min-w-22.5">
-          {formatTime(currentTime)} / {formatTime(duration)}
+          {formatTime(adjustedCurrentTime)} / {formatTime(adjustedDuration)}
         </span>
 
-        {/* Spacer */}
         <div className="flex-1" />
 
         {/* Speed selector */}
         <div className="flex items-center gap-1">
-          {SPEEDS.map((s) => (
+          {PLAYBACK_SPEEDS.map((s) => (
             <button
               key={s}
               onClick={() => setSpeed(s)}
@@ -178,30 +195,29 @@ export default function PlaybackControls() {
             className="!w-20"
           />
         </div>
-        {/* Export Video */}
+
+        {/* Export */}
         {exporting ? (
           <div className="flex items-center gap-2 ml-2 bg-slate-100 px-2 py-1 rounded-lg">
             <div className="w-16 h-1.5 bg-slate-300 rounded-full overflow-hidden">
-              <div 
+              <div
                 className="h-full bg-green-500 transition-all duration-300"
-                style={{ width: `${Math.round(exportProgress)}%` }} 
+                style={{ width: `${Math.round(exportProgress)}%` }}
               />
             </div>
             <span className="text-xs font-semibold text-green-700 w-9 text-right inline-block">
               {Math.round(exportProgress)}%
             </span>
             <button
-              onClick={() => cancelExport()}
+              onClick={cancelExport}
               className="ml-1 flex items-center justify-center w-5 h-5 bg-slate-200 hover:bg-red-100 hover:text-red-600 text-slate-500 rounded-full transition-colors cursor-pointer"
             >
-              <svg width="10" height="10" viewBox="0 0 14 14" fill="currentColor">
-                <path d="M14 1.41L12.59 0 7 5.59 1.41 0 0 1.41 5.59 7 0 12.59 1.41 14 7 8.41 12.59 14 14 12.59 8.41 7 14 1.41z"/>
-              </svg>
+              <XIcon size={10} />
             </button>
           </div>
         ) : (
           <button
-            onClick={() => exportVideo()}
+            onClick={exportVideo}
             className="ml-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
           >
             Export
@@ -211,3 +227,5 @@ export default function PlaybackControls() {
     </div>
   );
 }
+
+export default memo(PlaybackControls);
