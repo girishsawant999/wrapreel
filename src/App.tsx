@@ -21,13 +21,13 @@ function AppContent() {
       .then((transcript: Transcript) => {
         dispatch({
           type: "LOAD_DEFAULTS",
-          videoUrl: "/samples/sample.webm",
-          backgroundUrl: "/samples/background.png",
+          videoUrl: "/samples/video.mp4",
+          backgroundUrl: "/samples/background.jpg",
           transcript,
         });
       })
-      .catch(() => {
-        // Samples not available — user will upload manually
+      .catch((error) => {
+        console.log({ error });
       });
   }, [dispatch]);
 
