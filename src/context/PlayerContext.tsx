@@ -1,8 +1,4 @@
-import {
-  DEFAULT_VIDEO_PADDING,
-  DEFAULT_VIDEO_ROUNDING,
-  TIME_SYNC_INTERVAL_MS,
-} from "@/constants";
+import { DEFAULT_VIDEO_PADDING, DEFAULT_VIDEO_ROUNDING } from "@/constants";
 import type { PlaybackTime, PlayerAction, PlayerConfig } from "@/types";
 import { mergeRegions, subtractRegion } from "@/utils/regions";
 import {
@@ -124,15 +120,8 @@ export function PlayerProvider({
   const [time, dispatchTime] = useReducer(timeReducer, initialTime);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  // Throttle SET_TIME dispatches to avoid 60fps React state updates
-  const lastTimeSyncRef = useRef(0);
-
   const dispatch = useCallback((action: PlayerAction) => {
-    // Route to both reducers but throttle time updates
     if (action.type === "SET_TIME") {
-      const now = performance.now();
-      if (now - lastTimeSyncRef.current < TIME_SYNC_INTERVAL_MS) return;
-      lastTimeSyncRef.current = now;
       dispatchTime(action);
       return;
     }

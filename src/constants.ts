@@ -9,10 +9,6 @@ export const PLAYBACK_SPEEDS = [0.5, 1, 1.5, 2] as const;
 export const DEFAULT_VIDEO_PADDING = 80;
 export const DEFAULT_VIDEO_ROUNDING = 24;
 
-// ── Time sync throttle (ms) ──────────────────────────────────────────────
-/** How often (ms) the canvas compositor syncs currentTime into React state */
-export const TIME_SYNC_INTERVAL_MS = 50;
-
 // ── Export ────────────────────────────────────────────────────────────────
 export const EXPORT_FPS = 30;
 export const EXPORT_PROGRESS_INTERVAL_MS = 100;

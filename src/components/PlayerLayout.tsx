@@ -4,7 +4,7 @@ import {
   usePlayerDispatch,
 } from "@/hooks/usePlayer";
 import { usePlayerActions } from "@/hooks/usePlayerActions";
-import { memo, useEffect, useRef } from "react";
+import { memo, useCallback, useEffect, useRef } from "react";
 import CanvasCompositor from "./CanvasCompositor";
 import PlaybackControls from "./PlaybackControls";
 import TranscriptSidebar from "./TranscriptSidebar";
@@ -28,6 +28,61 @@ function PlayerLayout() {
   currentTimeRef.current = time.currentTime;
   durationRef.current = time.duration;
 
+  // ── Smooth-seek state (refs to avoid re-registering listeners) ────────
+
+  /** 1 = forward, -1 = backward, 0 = idle */
+  const seekDirRef = useRef<-1 | 0 | 1>(0);
+  const rafIdRef = useRef<number>(0);
+  const lastFrameRef = useRef<number>(0);
+  const wasPlayingRef = useRef(false);
+
+  /** Pixels-per-second scrub speed (accelerates the longer the key is held) */
+  const SEEK_SPEED = 5; // seconds of video per real-time second
+
+  const startSmoothSeek = useCallback(
+    (direction: -1 | 1) => {
+      if (seekDirRef.current === direction) return; // already scrubbing this way
+      seekDirRef.current = direction;
+      lastFrameRef.current = performance.now();
+
+      // pause playback while scrubbing
+      const video = config.videoUrl ? document.querySelector("video") : null;
+      if (video && !video.paused) {
+        wasPlayingRef.current = true;
+        video.pause();
+      }
+
+      const tick = (now: number) => {
+        if (seekDirRef.current === 0) return;
+        const dt = (now - lastFrameRef.current) / 1000; // seconds elapsed
+        lastFrameRef.current = now;
+        const delta = direction * SEEK_SPEED * dt;
+        const next = Math.max(
+          0,
+          Math.min(durationRef.current, currentTimeRef.current + delta),
+        );
+        seek(next);
+        rafIdRef.current = requestAnimationFrame(tick);
+      };
+
+      rafIdRef.current = requestAnimationFrame(tick);
+    },
+    [seek, config.videoUrl],
+  );
+
+  const stopSmoothSeek = useCallback(() => {
+    if (seekDirRef.current === 0) return;
+    seekDirRef.current = 0;
+    cancelAnimationFrame(rafIdRef.current);
+
+    // resume playback if it was playing before the scrub
+    if (wasPlayingRef.current) {
+      wasPlayingRef.current = false;
+      const video = document.querySelector("video");
+      if (video) video.play();
+    }
+  }, []);
+
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
 
   useEffect(() => {
@@ -45,18 +100,29 @@ function PlayerLayout() {
           break;
         case "ArrowLeft":
           e.preventDefault();
-          seek(Math.max(0, currentTimeRef.current - 5));
+          startSmoothSeek(-1);
           break;
         case "ArrowRight":
           e.preventDefault();
-          seek(Math.min(durationRef.current, currentTimeRef.current + 5));
+          startSmoothSeek(1);
           break;
       }
     };
 
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+        stopSmoothSeek();
+      }
+    };
+
     globalThis.addEventListener("keydown", handleKeyDown);
-    return () => globalThis.removeEventListener("keydown", handleKeyDown);
-  }, [togglePlay, seek]);
+    globalThis.addEventListener("keyup", handleKeyUp);
+    return () => {
+      globalThis.removeEventListener("keydown", handleKeyDown);
+      globalThis.removeEventListener("keyup", handleKeyUp);
+      cancelAnimationFrame(rafIdRef.current);
+    };
+  }, [togglePlay, startSmoothSeek, stopSmoothSeek]);
 
   // ── Auto-skip logic ─────────────────────────────────────────────────────
 
@@ -84,7 +150,7 @@ function PlayerLayout() {
         </h1>
         <div className="flex items-center gap-4">
           <span className="text-[11px] font-medium tracking-wide text-slate-500 uppercase hidden sm:inline">
-            Space to play/pause · ←→ to seek · Click word to jump
+            Space to play/pause · Hold ←→ to scrub · Click word to jump
           </span>
           <button
             onClick={() => dispatch({ type: "RESET" })}

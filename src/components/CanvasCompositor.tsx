@@ -311,7 +311,6 @@ export default function CanvasCompositor() {
 
     const video = videoRef.current;
     if (video && !video.paused) {
-      // Throttled time sync happens inside the provider; just dispatch
       dispatch({ type: "SET_TIME", time: video.currentTime });
     }
 
