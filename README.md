@@ -1,15 +1,44 @@
-# React + TypeScript + Vite
+# WrapReel
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A modern browser-based video editor and player with word-level transcript synchronization, built with React, TypeScript, Three.js, and Vite.
 
-Currently, two official plugins are available:
+## ✨ Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- 🎬 **Canvas-based video composition** - Real-time rendering with Three.js and WebGL
+- 📝 **Word-level transcript sync** - Click any word to jump to that timestamp
+- ⏭️ **Smart region skipping** - Select and skip sections during playback and export
+- 📤 **High-quality video export** - Export edited videos with audio preservation
+- 🎨 **Custom styling** - Adjustable padding, rounded corners, and background images
+- ⌨️ **Keyboard shortcuts** - Efficient editing with Space, Arrow keys, and more
+- 🎯 **Auto-scroll transcript** - Follows along as the video plays
 
-## React Compiler
+## 📚 Documentation
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **[Getting Started Guide](GETTING-STARTED.md)** - Installation, setup, and development workflow
+- **[Architecture Documentation](ARCHITECTURE.md)** - Technical details, patterns, and implementation
+
+## 🚀 Quick Start
+
+```bash
+# Install dependencies
+pnpm install
+
+# Start development server
+pnpm dev
+
+# Build for production
+pnpm build
+```
+
+## 🛠️ Tech Stack
+
+- **React 19** - UI framework
+- **TypeScript 5.9** - Type-safe development
+- **Vite 8** - Lightning-fast build tool
+- **Three.js** - WebGL rendering
+- **Tailwind CSS 4** - Utility-first styling
+- **MediaRecorder API** - Video export
+- **Web Audio API** - Audio routing
 
 ## Expanding the ESLint configuration
 
