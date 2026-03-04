@@ -48,24 +48,44 @@ function DropZone({
     [onFile],
   );
 
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(true);
+  }, []);
+
+  const handleDragLeave = useCallback(() => {
+    setDragOver(false);
+  }, []);
+
+  const handleClick = useCallback(() => {
+    inputRef.current?.click();
+  }, []);
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      inputRef.current?.click();
+    }
+  }, []);
+
+  const handleFileChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const f = e.target.files?.[0];
+      if (f) onFile(f);
+    },
+    [onFile],
+  );
+
   const hasFile = !!fileName;
 
   return (
     <button
       type="button"
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragOver(true);
-      }}
-      onDragLeave={() => setDragOver(false)}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      onClick={() => inputRef.current?.click()}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          inputRef.current?.click();
-        }
-      }}
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
       className={clsx(
         "flex flex-col items-center justify-center gap-3 p-8 rounded-2xl border-2 border-dashed",
         "cursor-pointer transition-all duration-200 min-h-45 w-full",
@@ -77,10 +97,7 @@ function DropZone({
         type="file"
         accept={accept}
         className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onFile(f);
-        }}
+        onChange={handleFileChange}
       />
 
       <div

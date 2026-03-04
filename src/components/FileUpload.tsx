@@ -1,6 +1,7 @@
 import { usePlayerConfig, usePlayerDispatch } from "@/hooks/usePlayer";
 import { validateTranscript } from "@/utils/validation";
 import { useCallback, useState } from "react";
+import Brand from "./Brand";
 import DropZone from "./DropZone";
 
 // ── Main component ──────────────────────────────────────────────────────────
@@ -55,14 +56,14 @@ export default function FileUpload() {
   );
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-linear-to-br from-slate-50 to-slate-100">
+    <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-linear-to-br from-slate-50 to-slate-100">
       <div className="w-full max-w-2xl">
-        {/* Header */}
+        {/* Branded header */}
         <div className="text-center mb-10">
-          <h1 className="text-3xl font-bold text-slate-800 mb-2">
-            Canvas Video Player
-          </h1>
-          <p className="text-slate-500 text-sm">
+          <div className="flex justify-center mb-4">
+            <Brand size="lg" showTagline />
+          </div>
+          <p className="text-slate-500 text-sm mt-3">
             Upload a video, background image, and transcript to get started
           </p>
         </div>
@@ -112,6 +113,17 @@ export default function FileUpload() {
             </p>
           )}
         </div>
+
+        {/* Footer branding */}
+        <footer className="text-center mt-12">
+          <p className="text-[11px] text-slate-300 tracking-wide">
+            Powered by{" "}
+            <span className="font-semibold bg-linear-to-r from-violet-500 to-pink-500 bg-clip-text text-transparent">
+              WrapReel
+            </span>{" "}
+            · Video layout editor
+          </p>
+        </footer>
       </div>
     </div>
   );

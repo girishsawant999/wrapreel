@@ -122,6 +122,65 @@ function TranscriptSidebar() {
     );
   }, []);
 
+  const toggleEditMode = useCallback(() => {
+    setIsEditMode((prev) => !prev);
+  }, []);
+
+  const handleTimestampClick = useCallback(
+    (e: React.MouseEvent, groupStart: number) => {
+      e.stopPropagation();
+      if (!isEditMode) seek(groupStart);
+    },
+    [isEditMode, seek],
+  );
+
+  const handleGroupSkipToggle = useCallback(
+    (e: React.MouseEvent, groupStart: number, groupEnd: number, isSkipped: boolean) => {
+      e.stopPropagation();
+      if (isSkipped) {
+        unskipRegion(groupStart, groupEnd);
+      } else {
+        skipRegion(groupStart, groupEnd, false);
+      }
+    },
+    [unskipRegion, skipRegion],
+  );
+
+  const handleWordClickInContext = useCallback(
+    (
+      e: React.MouseEvent,
+      wordStart: number,
+      wordEnd: number,
+      isWordSkipped: boolean,
+    ) => {
+      e.stopPropagation();
+      if (isEditMode) {
+        if (isWordSkipped) {
+          unskipRegion(wordStart, wordEnd);
+        } else {
+          skipRegion(wordStart, wordEnd, false);
+        }
+      } else {
+        handleWordClick(wordStart);
+      }
+    },
+    [isEditMode, unskipRegion, skipRegion, handleWordClick],
+  );
+
+  const handlePaddingChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      dispatch({ type: "SET_VIDEO_PADDING", padding: Number(e.target.value) });
+    },
+    [dispatch],
+  );
+
+  const handleRoundingChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      dispatch({ type: "SET_VIDEO_ROUNDING", rounding: Number(e.target.value) });
+    },
+    [dispatch],
+  );
+
   // ── Empty state ───────────────────────────────────────────────────────────
 
   if (!transcript) {
@@ -143,7 +202,7 @@ function TranscriptSidebar() {
           </p>
         </div>
         <button
-          onClick={() => setIsEditMode(!isEditMode)}
+          onClick={toggleEditMode}
           className={clsx(
             "px-3 py-1.5 rounded-full text-xs font-medium transition-colors border shadow-sm",
             isEditMode
@@ -186,10 +245,7 @@ function TranscriptSidebar() {
             >
               <div className="flex flex-col gap-1 w-16 shrink-0 pt-1.5">
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!isEditMode) seek(group.start);
-                  }}
+                  onClick={(e) => handleTimestampClick(e, group.start)}
                   className={clsx(
                     "text-blue-600/70 hover:text-blue-600 font-mono text-xs text-left transition-colors",
                     isEditMode && "cursor-default hover:text-blue-600/70",
@@ -203,14 +259,7 @@ function TranscriptSidebar() {
                 </button>
                 {isEditMode && (
                   <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (isSkipped) {
-                        unskipRegion(group.start, group.end);
-                      } else {
-                        skipRegion(group.start, group.end, false);
-                      }
-                    }}
+                    onClick={(e) => handleGroupSkipToggle(e, group.start, group.end, isSkipped)}
                     className={clsx(
                       "mt-1 px-1.5 py-1 text-[10px] font-medium rounded-md shadow-sm transition-colors w-full focus:outline-none",
                       isSkipped
@@ -237,18 +286,14 @@ function TranscriptSidebar() {
                       key={`${i}-${word.start}`}
                       type="button"
                       ref={isActive ? activeWordRef : undefined}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isEditMode) {
-                          if (isWordSkipped) {
-                            unskipRegion(word.start, word.end);
-                          } else {
-                            skipRegion(word.start, word.end, false);
-                          }
-                        } else {
-                          handleWordClick(word.start);
-                        }
-                      }}
+                      onClick={(e) =>
+                        handleWordClickInContext(
+                          e,
+                          word.start,
+                          word.end,
+                          isWordSkipped,
+                        )
+                      }
                       className={clsx(
                         "cursor-pointer rounded px-0.5 py-0.5 transition-all duration-150 inline-block",
                         "bg-transparent border-none font-inherit text-sm",
@@ -300,12 +345,7 @@ function TranscriptSidebar() {
               max={220}
               step={1}
               value={config.videoPadding}
-              onChange={(e) =>
-                dispatch({
-                  type: "SET_VIDEO_PADDING",
-                  padding: Number(e.target.value),
-                })
-              }
+              onChange={handlePaddingChange}
             />
           </div>
 
@@ -323,12 +363,7 @@ function TranscriptSidebar() {
               max={64}
               step={1}
               value={config.videoRounding}
-              onChange={(e) =>
-                dispatch({
-                  type: "SET_VIDEO_ROUNDING",
-                  rounding: Number(e.target.value),
-                })
-              }
+              onChange={handleRoundingChange}
             />
           </div>
         </div>

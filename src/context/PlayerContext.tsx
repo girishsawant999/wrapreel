@@ -28,6 +28,7 @@ const initialConfig: PlayerConfig = {
   exporting: false,
   exportProgress: 0,
   skippedRegions: [],
+  projectTitle: "Untitled Project",
 };
 
 const initialTime: PlaybackTime = { currentTime: 0, duration: 0 };
@@ -84,6 +85,8 @@ function configReducer(
         ...state,
         skippedRegions: subtractRegion(state.skippedRegions, action.region),
       };
+    case "SET_PROJECT_TITLE":
+      return { ...state, projectTitle: action.title };
     case "RESET":
       return initialConfig;
     // Time-only actions are handled in the time reducer

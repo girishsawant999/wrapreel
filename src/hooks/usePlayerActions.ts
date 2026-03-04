@@ -71,6 +71,7 @@ export function usePlayerActions() {
       videoPadding: config.videoPadding,
       videoRounding: config.videoRounding,
       skippedRegions: config.skippedRegions,
+      projectTitle: config.projectTitle,
       dispatch,
     });
 
@@ -83,6 +84,7 @@ export function usePlayerActions() {
     config.videoPadding,
     config.videoRounding,
     config.skippedRegions,
+    config.projectTitle,
   ]);
 
   const cancelExport = useCallback(() => {

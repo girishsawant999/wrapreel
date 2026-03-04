@@ -41,6 +41,7 @@ export interface PlayerConfig {
   exporting: boolean;
   exportProgress: number;
   skippedRegions: SkipRegion[];
+  projectTitle: string;
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────────
@@ -69,4 +70,5 @@ export type PlayerAction =
   | { type: "SET_EXPORT_PROGRESS"; progress: number }
   | { type: "SKIP_REGION"; region: SkipRegion }
   | { type: "UNSKIP_REGION"; region: SkipRegion }
+  | { type: "SET_PROJECT_TITLE"; title: string }
   | { type: "RESET" };

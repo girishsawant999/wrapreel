@@ -5,7 +5,9 @@ import {
 } from "@/hooks/usePlayer";
 import { usePlayerActions } from "@/hooks/usePlayerActions";
 import { memo, useCallback, useEffect, useRef } from "react";
+import Brand from "./Brand";
 import CanvasCompositor from "./CanvasCompositor";
+import EditableTitle from "./EditableTitle";
 import PlaybackControls from "./PlaybackControls";
 import TranscriptSidebar from "./TranscriptSidebar";
 
@@ -20,6 +22,10 @@ function PlayerLayout() {
   const { dispatch } = usePlayerDispatch();
   const time = usePlaybackTime();
   const { togglePlay, seek } = usePlayerActions();
+
+  const handleReset = useCallback(() => {
+    dispatch({ type: "RESET" });
+  }, [dispatch]);
 
   // Use refs for values that change frequently so the keydown handler
   // doesn't need to be re-registered every frame.
@@ -145,15 +151,17 @@ function PlayerLayout() {
     >
       {/* Header */}
       <header className="col-span-2 flex items-center justify-between px-6 py-4 bg-white rounded-2xl border border-blue-100 shadow-[0_4px_24px_rgba(59,130,246,0.03)]">
-        <h1 className="text-[15px] font-semibold tracking-tight text-slate-900">
-          Canvas Video Player
-        </h1>
         <div className="flex items-center gap-4">
-          <span className="text-[11px] font-medium tracking-wide text-slate-500 uppercase hidden sm:inline">
+          <Brand size="sm" />
+          <span className="text-slate-200">|</span>
+          <EditableTitle />
+        </div>
+        <div className="flex items-center gap-4">
+          <span className="text-[11px] font-medium tracking-wide text-slate-400 uppercase hidden sm:inline">
             Space to play/pause · Hold ←→ to scrub · Click word to jump
           </span>
           <button
-            onClick={() => dispatch({ type: "RESET" })}
+            onClick={handleReset}
             className="text-xs font-medium text-slate-400 hover:text-red-500 transition-colors cursor-pointer flex items-center gap-1.5 bg-slate-100 hover:bg-red-50 px-2.5 py-1.5 rounded-md"
           >
             ✕ Reset

@@ -61,6 +61,20 @@ function PlaybackControls() {
     [setVolume],
   );
 
+  const handleSpeedChange = useCallback(
+    (s: number) => {
+      setSpeed(s);
+    },
+    [setSpeed],
+  );
+
+  const handleSkipRegionClick = useCallback(
+    (start: number) => {
+      seek(start);
+    },
+    [seek],
+  );
+
   const intervalTicks = useMemo(() => {
     const ticks: { time: number; percent: number }[] = [];
     if (!duration) return ticks;
@@ -143,7 +157,7 @@ function PlaybackControls() {
                     left: `${startPct}%`,
                     width: `${endPct - startPct}%`,
                   }}
-                  onClick={() => seek(region.start)}
+                  onClick={() => handleSkipRegionClick(region.start)}
                   title={`Skip region: ${formatTime(region.start)} - ${formatTime(region.end)}`}
                 >
                   <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-1.5 py-0.5 bg-red-600 text-white text-[10px] font-mono font-medium rounded shadow-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-30">
@@ -185,7 +199,7 @@ function PlaybackControls() {
           {PLAYBACK_SPEEDS.map((s) => (
             <button
               key={s}
-              onClick={() => setSpeed(s)}
+              onClick={() => handleSpeedChange(s)}
               className={clsx(
                 "px-2 py-0.5 rounded-lg text-xs font-medium transition-colors cursor-pointer",
                 speed === s

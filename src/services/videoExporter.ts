@@ -17,6 +17,7 @@ export interface ExportConfig {
   videoRounding: number;
   skippedRegions: SkipRegion[];
   dispatch: Dispatch<PlayerAction>;
+  projectTitle: string;
 }
 
 /**
@@ -31,6 +32,7 @@ export function startVideoExport(cfg: ExportConfig): () => void {
     videoRounding,
     skippedRegions,
     dispatch,
+    projectTitle,
   } = cfg;
 
   let isCancelled = false;
@@ -49,8 +51,7 @@ export function startVideoExport(cfg: ExportConfig): () => void {
     if (hiddenVideo) {
       if (timeUpdateHandler)
         hiddenVideo.removeEventListener("timeupdate", timeUpdateHandler);
-      if (endedHandler)
-        hiddenVideo.removeEventListener("ended", endedHandler);
+      if (endedHandler) hiddenVideo.removeEventListener("ended", endedHandler);
       hiddenVideo.pause();
       hiddenVideo.src = "";
     }
@@ -176,7 +177,12 @@ export function startVideoExport(cfg: ExportConfig): () => void {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "exported-video.webm";
+        const safeName =
+          projectTitle
+            .replaceAll(/[^a-zA-Z0-9_\- ]/g, "")
+            .trim()
+            .replaceAll(/\s+/g, "-") || "exported-video";
+        a.download = `${safeName}.webm`;
         a.click();
         URL.revokeObjectURL(url);
       };
