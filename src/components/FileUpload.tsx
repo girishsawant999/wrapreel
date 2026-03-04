@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { useCallback, useRef, useState } from "react";
 import { usePlayer } from "../hooks/usePlayer";
 import type { Transcript } from "../types";
@@ -28,9 +29,11 @@ interface DropZoneProps {
   error?: string | null;
 }
 function getBorderClasses(file: File | null, dragOver: boolean): string {
-  if (file) return "border-emerald-400 bg-emerald-50";
-  if (dragOver) return "border-primary-400 bg-primary-50";
-  return "border-slate-300 bg-white hover:border-primary-300 hover:bg-slate-50";
+  return clsx(
+    file && "border-emerald-400 bg-emerald-50",
+    !file && dragOver && "border-primary-400 bg-primary-50",
+    !file && !dragOver && "border-slate-300 bg-white hover:border-primary-300 hover:bg-slate-50",
+  );
 }
 function DropZone({
   label,
@@ -69,11 +72,11 @@ function DropZone({
           inputRef.current?.click();
         }
       }}
-      className={`
-        flex flex-col items-center justify-center gap-3 p-8 rounded-2xl border-2 border-dashed
-        cursor-pointer transition-all duration-200 min-h-45 w-full
-        ${getBorderClasses(file, dragOver)}
-      `}
+      className={clsx(
+        "flex flex-col items-center justify-center gap-3 p-8 rounded-2xl border-2 border-dashed",
+        "cursor-pointer transition-all duration-200 min-h-45 w-full",
+        getBorderClasses(file, dragOver),
+      )}
     >
       <input
         ref={inputRef}
@@ -87,7 +90,7 @@ function DropZone({
       />
 
       <div
-        className={`text-3xl ${file ? "text-emerald-500" : "text-slate-400"}`}
+        className={clsx("text-3xl", file ? "text-emerald-500" : "text-slate-400")}
       >
         {file ? "✓" : icon}
       </div>

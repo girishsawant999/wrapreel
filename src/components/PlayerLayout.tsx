@@ -42,9 +42,26 @@ export default function PlayerLayout() {
     return () => globalThis.removeEventListener("keydown", handleKeyDown);
   }, [togglePlay, seek, state.playback.currentTime, state.playback.duration]);
 
+  // ── Auto-skip logic ─────────────────────────────────────────────────────
+
+  useEffect(() => {
+    const { currentTime } = state.playback;
+    const { skippedRegions } = state;
+
+    if (skippedRegions && skippedRegions.length > 0) {
+      const regionToSkip = skippedRegions.find(
+        (region) => currentTime >= region.start && currentTime < region.end,
+      );
+
+      if (regionToSkip) {
+        seek(regionToSkip.end);
+      }
+    }
+  }, [state.playback.currentTime, state.skippedRegions, seek]);
+
   return (
     <div
-      className="h-screen bg-[#fafafb] grid p-4 sm:p-6 lg:p-8 text-zinc-800"
+      className="h-screen bg-slate-50 grid p-4 sm:p-6 lg:p-8 text-slate-800"
       style={{
         gridTemplateColumns: "minmax(280px, 1fr) 3fr",
         gridTemplateRows: "auto 1fr auto",
@@ -52,17 +69,17 @@ export default function PlayerLayout() {
       }}
     >
       {/* Header — spans full width */}
-      <header className="col-span-2 flex items-center justify-between px-6 py-4 bg-white/60 backdrop-blur-md rounded-2xl border border-black/[0.04] shadow-[0_2px_12px_rgba(0,0,0,0.01)]">
-        <h1 className="text-[15px] font-semibold tracking-tight text-zinc-900">
+      <header className="col-span-2 flex items-center justify-between px-6 py-4 bg-white rounded-2xl border border-blue-100 shadow-[0_4px_24px_rgba(59,130,246,0.03)]">
+        <h1 className="text-[15px] font-semibold tracking-tight text-slate-900">
           Canvas Video Player
         </h1>
         <div className="flex items-center gap-4">
-          <span className="text-[11px] font-medium tracking-wide text-zinc-400 uppercase hidden sm:inline">
+          <span className="text-[11px] font-medium tracking-wide text-slate-400 uppercase hidden sm:inline">
             Space to play/pause · ←→ to seek · Click word to jump
           </span>
           <button
             onClick={() => dispatch({ type: "RESET" })}
-            className="text-xs font-medium text-zinc-400 hover:text-red-500 transition-colors cursor-pointer flex items-center gap-1.5 bg-zinc-100 hover:bg-red-50 px-2.5 py-1.5 rounded-md"
+            className="text-xs font-medium text-slate-400 hover:text-red-500 transition-colors cursor-pointer flex items-center gap-1.5 bg-slate-100 hover:bg-red-50 px-2.5 py-1.5 rounded-md"
           >
             ✕ Reset
           </button>
@@ -70,12 +87,12 @@ export default function PlayerLayout() {
       </header>
 
       {/* Sidebar — left column, spans canvas + controls rows */}
-      <aside className="row-span-2 bg-white rounded-2xl border border-black/[0.04] shadow-[0_4px_24px_rgba(0,0,0,0.02)] min-h-0 overflow-hidden flex flex-col">
+      <aside className="row-span-2 bg-white rounded-2xl border border-blue-100 shadow-[0_4px_24px_rgba(59,130,246,0.03)] min-h-0 overflow-hidden flex flex-col">
         <TranscriptSidebar />
       </aside>
 
       {/* Canvas — right column, main row */}
-      <div className="flex items-center justify-center min-h-0 overflow-hidden bg-zinc-100/50 rounded-2xl border border-black/[0.03] p-6 relative group">
+      <div className="flex items-center justify-center min-h-0 overflow-hidden bg-white rounded-2xl border border-blue-100 shadow-[0_4px_24px_rgba(59,130,246,0.03)] p-6 relative group">
         <div className="w-full h-full flex items-center justify-center">
           <CanvasCompositor />
         </div>

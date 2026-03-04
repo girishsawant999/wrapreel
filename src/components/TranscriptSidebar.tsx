@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import clsx from "clsx";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePlayer } from "../hooks/usePlayer";
 import { usePlayerActions } from "../hooks/usePlayerActions";
+import { RangeInput } from "./RangeInput";
 
 export default function TranscriptSidebar() {
   const { state, dispatch } = usePlayer();
-  const { seek } = usePlayerActions();
+  const { seek, skipRegion, unskipRegion } = usePlayerActions();
   const { transcript, playback } = state;
   const { currentTime } = playback;
+
+  const [isEditMode, setIsEditMode] = useState<boolean>(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const activeWordRef = useRef<HTMLButtonElement | null>(null);
@@ -50,7 +54,11 @@ export default function TranscriptSidebar() {
         currentGroup.originalIndices.push(index);
       }
     });
-    return result;
+
+    return result.map((group) => ({
+      ...group,
+      end: group.words[group.words.length - 1].end,
+    }));
   }, [transcript]);
 
   const formatTime = (seconds: number) => {
@@ -85,10 +93,11 @@ export default function TranscriptSidebar() {
   // ── Empty state ───────────────────────────────────────────────────────────
 
   const getWordClasses = useCallback((isActive: boolean, isPast: boolean) => {
-    if (isActive)
-      return "bg-primary-100 text-primary-700 font-semibold scale-105";
-    if (isPast) return "text-slate-400";
-    return "text-slate-700 hover:text-primary-500";
+    return clsx(
+      isActive && "bg-blue-100 text-blue-800 font-medium scale-105",
+      !isActive && isPast && "text-slate-400",
+      !isActive && !isPast && "text-slate-600 hover:text-blue-500 hover:bg-blue-50/50",
+    );
   }, []);
 
   if (!transcript) {
@@ -102,56 +111,165 @@ export default function TranscriptSidebar() {
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="px-5 py-4 border-b border-slate-200 shrink-0">
-        <h2 className="text-sm font-semibold text-slate-700">Transcript</h2>
-        <p className="text-xs text-slate-400 mt-0.5">Click any word to seek</p>
+      <div className="px-5 py-4 border-b border-slate-200 shrink-0 flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-700">Transcript</h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            {isEditMode ? "Edit skip boundaries" : "Click any word to seek"}
+          </p>
+        </div>
+        <button
+          onClick={() => setIsEditMode(!isEditMode)}
+          className={clsx(
+            "px-3 py-1.5 rounded-full text-xs font-medium transition-colors",
+            isEditMode
+              ? "bg-red-100 text-red-700 hover:bg-red-200"
+              : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+          )}
+        >
+          {isEditMode ? "Done Editing" : "Edit Skips"}
+        </button>
       </div>
+
+      {isEditMode && (
+        <div className="px-4 py-3 bg-gray-50 border-b border-gray-100 flex items-start gap-2.5 shrink-0">
+          <svg
+            className="w-4 h-4 text-gray-500 mt-0.5 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
+          </svg>
+          <p className="text-[11px] text-gray-400 leading-relaxed">
+            Click on individual words to toggle skipping them, or use the{" "}
+            <strong>Skip all</strong> button next to a timestamp to skip an
+            entire paragraph at once.
+          </p>
+        </div>
+      )}
 
       {/* Words */}
       <div
         ref={containerRef}
         className="flex-1 overflow-y-auto px-5 py-4 transcript-scroll space-y-4"
       >
-        {groups.map((group, groupIndex) => (
-          <div
-            key={`group-${group.start}-${groupIndex}`}
-            className="flex gap-4 group"
-          >
-            <button
-              onClick={() => seek(group.start)}
-              className="text-primary-600/70 hover:text-primary-600 font-mono text-xs pt-1.5 shrink-0 w-10 text-left transition-colors"
-            >
-              {formatTime(group.start)}
-            </button>
-            <p className="leading-7 text-sm flex-1">
-              {group.words.map((word, wIdx) => {
-                const i = group.originalIndices[wIdx];
-                const isActive = i === activeIndex;
-                const isPast = word.end <= currentTime;
+        {groups.map((group, groupIndex) => {
+          const isSkipped = state.skippedRegions.some(
+            (region) => group.start >= region.start && group.end <= region.end,
+          );
 
-                return (
+          const containerClasses = clsx(
+            "flex gap-4 group p-2 rounded-lg transition-all hover:bg-slate-50",
+            isSkipped && "bg-slate-100 opacity-60 grayscale-[50%]",
+          );
+
+          return (
+            <div
+              key={`group-${group.start}-${groupIndex}`}
+              className={containerClasses}
+            >
+              <div className="flex flex-col gap-1 w-16 shrink-0 pt-1.5">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!isEditMode) {
+                      seek(group.start);
+                    }
+                  }}
+                  className={clsx(
+                    "text-blue-600/70 hover:text-blue-600 font-mono text-xs text-left transition-colors",
+                    isEditMode && "cursor-default hover:text-blue-600/70",
+                  )}
+                >
+                  {formatTime(group.start)}
+                  <br />
+                  <span className="text-[10px] text-slate-400">
+                    {formatTime(group.end)}
+                  </span>
+                </button>
+                {isEditMode && (
                   <button
-                    key={`${i}-${word.start}`}
-                    type="button"
-                    ref={isActive ? activeWordRef : undefined}
-                    onClick={() => handleWordClick(word.start)}
-                    className={`
-                      cursor-pointer rounded px-0.5 py-0.5 transition-all duration-150 inline-block
-                      bg-transparent border-none font-inherit text-sm
-                      ${getWordClasses(isActive, isPast)}
-                    `}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isSkipped) {
+                        unskipRegion(group.start, group.end);
+                      } else {
+                        skipRegion(group.start, group.end, false);
+                      }
+                    }}
+                    className={clsx(
+                      "mt-1 px-1.5 py-1 text-[10px] font-medium rounded-md shadow-sm transition-colors w-full focus:outline-none",
+                      isSkipped
+                        ? "text-slate-600 bg-slate-200 hover:bg-slate-300"
+                        : "text-white bg-red-500 hover:bg-red-600",
+                    )}
                   >
-                    {word.text}{" "}
+                    {isSkipped ? "Unskip" : "Skip all"}
                   </button>
-                );
-              })}
-            </p>
-          </div>
-        ))}
+                )}
+              </div>
+              <p className="leading-7 text-sm flex-1 pt-1.5">
+                {group.words.map((word, wIdx) => {
+                  const i = group.originalIndices[wIdx];
+                  const isActive = i === activeIndex;
+                  const isPast = word.end <= currentTime;
+                  const isWordSkipped = state.skippedRegions.some(
+                    (region) =>
+                      word.start >= region.start && word.end <= region.end,
+                  );
+
+                  return (
+                    <button
+                      key={`${i}-${word.start}`}
+                      type="button"
+                      ref={isActive ? activeWordRef : undefined}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (isEditMode) {
+                          if (isWordSkipped) {
+                            unskipRegion(word.start, word.end);
+                          } else {
+                            skipRegion(word.start, word.end, false); // False means don't auto-seek
+                          }
+                        } else {
+                          handleWordClick(word.start);
+                        }
+                      }}
+                      className={clsx(
+                        "cursor-pointer rounded px-0.5 py-0.5 transition-all duration-150 inline-block",
+                        "bg-transparent border-none font-inherit text-sm",
+                        isWordSkipped
+                          ? "text-slate-400 line-through decoration-slate-400 decoration-1 bg-slate-100/50"
+                          : getWordClasses(isActive, isPast),
+                        isEditMode && !isWordSkipped && "hover:bg-red-100 hover:text-red-700",
+                        isEditMode && isWordSkipped && "hover:bg-green-100 hover:text-green-700 hover:no-underline",
+                      )}
+                      title={
+                        isEditMode
+                          ? isWordSkipped
+                            ? "Click to unskip"
+                            : "Click to skip"
+                          : undefined
+                      }
+                    >
+                      {word.text}{" "}
+                    </button>
+                  );
+                })}
+              </p>
+            </div>
+          );
+        })}
       </div>
 
       {/* Video Settings */}
-      <div className="px-5 py-4 border-b border-slate-200 shrink-0">
+      <div className="m-4 px-5 py-4 border border-slate-200 bg-white rounded-xl shadow-sm shrink-0">
         <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">
           Video Settings
         </h3>
@@ -164,10 +282,10 @@ export default function TranscriptSidebar() {
                 {state.videoPadding}px
               </span>
             </div>
-            <input
-              type="range"
+            <RangeInput
+              variant="medium"
               min={0}
-              max={140}
+              max={220}
               step={1}
               value={state.videoPadding}
               onChange={(e) =>
@@ -176,7 +294,6 @@ export default function TranscriptSidebar() {
                   padding: Number(e.target.value),
                 })
               }
-              className="progress-pill"
             />
           </div>
 
@@ -188,8 +305,8 @@ export default function TranscriptSidebar() {
                 {state.videoRounding}px
               </span>
             </div>
-            <input
-              type="range"
+            <RangeInput
+              variant="medium"
               min={0}
               max={64}
               step={1}
@@ -200,7 +317,6 @@ export default function TranscriptSidebar() {
                   rounding: Number(e.target.value),
                 })
               }
-              className="progress-pill"
             />
           </div>
         </div>

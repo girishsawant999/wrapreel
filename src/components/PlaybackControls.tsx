@@ -1,6 +1,8 @@
+import clsx from "clsx";
 import { useCallback } from "react";
 import { usePlayer } from "../hooks/usePlayer";
 import { usePlayerActions } from "../hooks/usePlayerActions";
+import { RangeInput } from "./RangeInput";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -22,8 +24,7 @@ function getVolumeIcon(volume: number): string {
 
 export default function PlaybackControls() {
   const { state } = usePlayer();
-  const { togglePlay, seek, setSpeed, setVolume, exportVideo, cancelExport } =
-    usePlayerActions();
+  const { togglePlay, seek, setSpeed, setVolume, exportVideo, cancelExport } = usePlayerActions();
   const { isPlaying, currentTime, duration, speed, volume } = state.playback;
   const { exporting, exportProgress } = state;
 
@@ -41,27 +42,87 @@ export default function PlaybackControls() {
     [setVolume],
   );
 
+  const generateIntervalTicks = () => {
+    const ticks = [];
+    if (!duration) return ticks;
+
+    let intervalSeconds = 5;
+    if (duration > 600) intervalSeconds = 60;
+    else if (duration > 300) intervalSeconds = 30;
+    else if (duration > 120) intervalSeconds = 15;
+    else if (duration > 30) intervalSeconds = 10;
+
+    for (let t = 0; t <= duration; t += intervalSeconds) {
+      const pct = (t / duration) * 100;
+      ticks.push({ time: t, percent: pct });
+    }
+    return ticks;
+  };
+
+  const intervalTicks = generateIntervalTicks();
+
   return (
-    <div className="flex flex-col gap-2 px-4 py-3 bg-white rounded-2xl border border-slate-200 shadow-sm">
-      {/* Seek bar */}
-      <input
-        type="range"
-        min={0}
-        max={duration || 1}
-        step={0.01}
-        value={currentTime}
-        onChange={handleSeek}
-        className="progress-pill shadow-sm"
-      />
+    <div className="flex flex-col gap-3 px-5 py-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
+      {/* Timeline Editor Area */}
+      <div className="relative w-full flex flex-col gap-2 shrink-0">
+        
+        {/* Top Interval Fixed Timestamps Track */}
+        <div className="relative w-full h-4 pointer-events-none mt-1">
+          {intervalTicks.map((tick, i) => (
+            <div
+              key={`tick-${i}`}
+              className="absolute top-0 text-[10px] leading-tight text-slate-400 font-medium font-mono transform -translate-x-1/2 flex flex-col items-center gap-0.5"
+              style={{ left: `${tick.percent}%` }}
+            >
+              <span>{formatTime(tick.time)}</span>
+              <div className="w-px h-1 bg-slate-300 rounded-full" />
+            </div>
+          ))}
+        </div>
+
+        {/* Current Progress Range Input Track */}
+        <div className="relative w-full h-2 flex items-center rounded-full">
+          <RangeInput
+            variant="medium"
+            min={0}
+            max={duration || 1}
+            step={0.01}
+            value={currentTime}
+            onChange={handleSeek}
+            className="absolute z-10 w-full hover:!bg-transparent focus:outline-none"
+          />
+        </div>
+
+        {/* Skipped Timeline Chips Track */}
+        {state.skippedRegions.length > 0 && (
+        <div className="relative w-full h-3 rounded-full pointer-events-none mb-1">
+          {/* Background track indicator for skipped timeline context */}
+          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1 bg-slate-100 rounded-full" />
+          
+          {state.skippedRegions.map((region, i) => {
+            const startPercent = Math.max(0, Math.min(100, (region.start / (duration || 1)) * 100));
+            const endPercent = Math.max(0, Math.min(100, (region.end / (duration || 1)) * 100));
+            const widthPercent = endPercent - startPercent;
+
+            return (
+              <div
+                key={`chip-${i}`}
+                className="absolute top-1/2 -translate-y-1/2 h-2.5 bg-[#ff4d4f] border border-white rounded-full shadow-[0_1px_3px_rgba(255,77,79,0.3)] z-0 hover:h-3 transition-all"
+                style={{ left: `${startPercent}%`, width: `${widthPercent}%` }}
+                title="Skipped region"
+              />
+            );
+          })}
+        </div>
+        )}
+      </div>
 
       {/* Controls row */}
       <div className="flex items-center gap-4 text-sm text-slate-600">
         {/* Play / Pause */}
         <button
           onClick={togglePlay}
-          className="flex items-center justify-center w-9 h-9 rounded-full text-white
-            bg-linear-to-b from-primary-650 to-primary-750 hover:from-primary-800 hover:to-primary-800
-            transition-all shadow-sm cursor-pointer"
+          className="flex items-center justify-center w-9 h-9 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-600 transition-all shadow-sm cursor-pointer"
           title={isPlaying ? "Pause" : "Play"}
         >
           {isPlaying ? (
@@ -90,11 +151,12 @@ export default function PlaybackControls() {
             <button
               key={s}
               onClick={() => setSpeed(s)}
-              className={`px-2 py-0.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              className={clsx(
+                "px-2 py-0.5 rounded-lg text-xs font-medium transition-colors cursor-pointer",
                 speed === s
-                  ? "bg-primary-100 text-primary-700"
-                  : "text-slate-400 hover:text-slate-600"
-              }`}
+                  ? "bg-blue-100 text-blue-700"
+                  : "text-slate-400 hover:text-slate-600",
+              )}
             >
               {s}x
             </button>
@@ -106,17 +168,14 @@ export default function PlaybackControls() {
           <span className="text-slate-400" title="Volume">
             {getVolumeIcon(volume)}
           </span>
-          <input
-            type="range"
+          <RangeInput
+            variant="small"
             min={0}
             max={1}
             step={0.01}
             value={volume}
             onChange={handleVolume}
-            className="w-20 h-1 rounded-full accent-primary-500 cursor-pointer appearance-none bg-slate-200
-              [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3
-              [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:rounded-full
-              [&::-webkit-slider-thumb]:bg-primary-500 [&::-webkit-slider-thumb]:cursor-pointer"
+            className="!w-20"
           />
         </div>
         {/* Export Video */}
@@ -143,7 +202,7 @@ export default function PlaybackControls() {
         ) : (
           <button
             onClick={() => exportVideo()}
-            className="ml-2 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+            className="ml-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
           >
             Export
           </button>

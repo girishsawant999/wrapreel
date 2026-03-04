@@ -37,6 +37,11 @@ export interface PlaybackState {
 
 // ── Composite of all player state ───────────────────────────────────────────
 
+export interface SkipRegion {
+  start: number;
+  end: number;
+}
+
 export interface PlayerState {
   playback: PlaybackState;
   transcript: Transcript | null;
@@ -49,6 +54,7 @@ export interface PlayerState {
   backgroundUrl: string | null;
   exporting: boolean;
   exportProgress: number;
+  skippedRegions: SkipRegion[];
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────────
@@ -76,4 +82,6 @@ export type PlayerAction =
   | { type: "SET_VIDEO_ROUNDING"; rounding: number }
   | { type: "SET_EXPORTING"; exporting: boolean }
   | { type: "SET_EXPORT_PROGRESS"; progress: number }
+  | { type: "SKIP_REGION"; region: SkipRegion }
+  | { type: "UNSKIP_REGION"; region: SkipRegion }
   | { type: "RESET" };

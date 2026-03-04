@@ -7,7 +7,52 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import type { PlayerAction, PlayerState, VideoPosition } from "../types";
+import type {
+  PlayerAction,
+  PlayerState,
+  SkipRegion,
+  VideoPosition,
+} from "../types";
+
+function mergeRegions(regions: SkipRegion[]): SkipRegion[] {
+  if (regions.length === 0) return [];
+  const sorted = [...regions].sort((a, b) => a.start - b.start);
+  const merged = [sorted[0]];
+  for (let i = 1; i < sorted.length; i++) {
+    const last = merged[merged.length - 1];
+    const current = sorted[i];
+    if (current.start <= last.end) {
+      last.end = Math.max(last.end, current.end);
+    } else {
+      merged.push({ ...current });
+    }
+  }
+  return merged;
+}
+
+function subtractRegion(
+  regions: SkipRegion[],
+  regionToRemove: SkipRegion,
+): SkipRegion[] {
+  const result: SkipRegion[] = [];
+  for (const r of regions) {
+    // We add a tiny epsilon (0.01) to prevent floating point issues when checking overlap
+    if (
+      r.end <= regionToRemove.start + 0.001 ||
+      r.start >= regionToRemove.end - 0.001
+    ) {
+      result.push(r);
+    } else {
+      if (r.start < regionToRemove.start) {
+        result.push({ start: r.start, end: regionToRemove.start });
+      }
+      if (r.end > regionToRemove.end) {
+        result.push({ start: regionToRemove.end, end: r.end });
+      }
+    }
+  }
+  return result;
+}
 
 // ── Default state ───────────────────────────────────────────────────────────
 
@@ -36,6 +81,7 @@ const initialState: PlayerState = {
   backgroundUrl: null,
   exporting: false,
   exportProgress: 0,
+  skippedRegions: [],
 };
 
 // ── Reducer ─────────────────────────────────────────────────────────────────
@@ -124,6 +170,18 @@ function playerReducer(state: PlayerState, action: PlayerAction): PlayerState {
 
     case "SET_EXPORT_PROGRESS":
       return { ...state, exportProgress: action.progress };
+
+    case "SKIP_REGION":
+      return {
+        ...state,
+        skippedRegions: mergeRegions([...state.skippedRegions, action.region]),
+      };
+
+    case "UNSKIP_REGION":
+      return {
+        ...state,
+        skippedRegions: subtractRegion(state.skippedRegions, action.region),
+      };
 
     case "RESET":
       return initialState;

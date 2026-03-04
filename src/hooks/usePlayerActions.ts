@@ -304,6 +304,23 @@ export function usePlayerActions() {
     }
   }, []);
 
+  const skipRegion = useCallback(
+    (start: number, end: number, autoSeek: boolean = true) => {
+      dispatch({ type: "SKIP_REGION", region: { start, end } });
+      if (autoSeek) {
+        seek(end);
+      }
+    },
+    [dispatch, seek],
+  );
+
+  const unskipRegion = useCallback(
+    (start: number, end: number) => {
+      dispatch({ type: "UNSKIP_REGION", region: { start, end } });
+    },
+    [dispatch],
+  );
+
   return {
     play,
     pause,
@@ -313,5 +330,7 @@ export function usePlayerActions() {
     setVolume,
     exportVideo,
     cancelExport,
+    skipRegion,
+    unskipRegion,
   };
 }
